@@ -1,0 +1,130 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-introduction-and-goals]]
+= 1. Introduction and Goals
+
+Architecture documentation in our projects is written as arc42 chapters in AsciiDoc and
+organised as Antora components. That works well for publishing. It works badly for writing: an
+author who wants to see a page as it will look must run a full Antora build, and the navigation
+only exists in the generated site. Generic AsciiDoc editors can render a single file, but they do
+not know the Antora model. They cannot resolve `xref:` targets across modules and components,
+`include::partial$…`, `image::` from a module's `images/` family, or the attributes a playbook
+injects. They also show no navigation tree.
+
+Antora Studio closes that gap. It opens an Antora project the way Antora itself does, starting
+from the playbook, and offers navigation, live rendering and editing in one window.
+
+== Requirements Overview
+
+[options="header",cols="1,3,1"]
+|===
+| ID | Requirement | Priority
+
+| R1
+| Open a local Antora playbook and discover every content source, component version, module,
+  page, partial, example, image and navigation file it describes, using Antora's own rules
+  (`start_path`/`start_paths`, version injection, `antora.yml`).
+| must
+
+| R2
+| Show the navigation tree of each component version as Antora builds it from the `nav` files,
+  with a switcher between components and versions.
+| must
+
+| R3
+| Render the selected page live, in memory, without running an Antora site build and without
+  writing generated HTML to disk. Cross-references, includes, images and playbook attributes
+  resolve as they do in the generated site.
+| must
+
+| R4
+| Edit the AsciiDoc source of pages, partials and nav files, save to the original file, and
+  refresh the preview and the navigation tree.
+| must
+
+| R5
+| Support the Asciidoctor extensions that a playbook registers (for example `asciidoctor-kroki`,
+  `@asciidoctor/tabs`) for rendering.
+| must
+
+| R6
+| Run on macOS, Windows and Linux.
+| must
+
+| R7
+| Build on existing libraries wherever possible, in particular on Antora's own packages, instead
+  of re-implementing Antora semantics.
+| must
+
+| R8
+| Open playbooks whose content sources are remote Git repositories.
+| could
+|===
+
+The scope is deliberately narrow: Antora Studio is an authoring tool for *one* author on *one*
+working tree. Building, publishing and version control stay with Antora, CI and Git. See
+xref:03_context_and_scope.adoc[].
+
+== Quality Goals
+
+[options="header",cols="1,2,3"]
+|===
+| Priority | Quality Goal | Concrete Scenario
+
+| 1
+| Rendering fidelity
+| A page shown in Antora Studio has the same resolved links, includes, attributes and titles as
+  the same page in the site that `antora` generates from the same playbook. If Antora reports an
+  unresolved xref, Antora Studio reports the same one.
+
+| 2
+| No side effects on the project
+| Opening a project and browsing it changes no file. The only files Antora Studio ever writes are
+  the ones the author explicitly saves.
+
+| 3
+| Safety of the author's work
+| Unsaved edits are never lost silently: not on closing a tab, not on quitting, and not when the
+  file changes on disk underneath the editor, for example after a `git checkout`.
+
+| 4
+| Responsiveness
+| While typing, the preview of a typical arc42 chapter updates within about half a second.
+  Opening a project of the size of a multi-component documentation repository (around 30
+  component versions, several hundred pages) takes a few seconds, not a full site build.
+
+| 5
+| Portability
+| The same release runs on macOS, Windows and Linux without the author installing Node.js,
+  Antora or Asciidoctor.
+|===
+
+NOTE: Fidelity ranks first. A preview that differs from the published site trains authors to
+distrust it, and they go back to running full builds, which is the problem this tool exists to
+remove.
+
+== Stakeholders
+
+[options="header",cols="1,2,3"]
+|===
+| Role | Interest | Expectation towards the architecture
+
+| Documentation author
+| Writes arc42 chapters and user guides in AsciiDoc
+| Opens the project, sees the tree, edits a page and sees the result immediately. Never has to
+  think about the Antora pipeline.
+
+| Architect and reviewer
+| Reads and comments on architecture documentation
+| Can browse a branch's documentation without building it.
+
+| Maintainer of a documentation repository
+| Owns playbooks, extensions and conventions
+| Existing playbooks and extensions work unchanged. No tool-specific files have to be added to
+  the repository.
+
+| Maintainer of this project
+| Develops Antora Studio
+| Antora upgrades are a dependency bump, not a re-implementation. The Antora-facing code stays
+  small and isolated.
+|===

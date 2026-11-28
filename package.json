@@ -1,0 +1,26 @@
+{
+  "name": "tiptap-asciidoc",
+  "version": "0.0.1",
+  "private": true,
+  "description": "AsciiDoc for Tiptap/ProseMirror with a source-preserving round trip (spike)",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "demo": "vite demo"
+  },
+  "peerDependencies": {
+    "@asciidoctor/core": ">=2.2 <3"
+  },
+  "devDependencies": {
+    "@asciidoctor/core": "2.2.9",
+    "@tiptap/core": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tiptap-asciidoc demo</title>
+<style>
+  body { margin: 0; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #222; }
+  header { padding: 0.5rem 1rem; border-bottom: 1px solid #ddd; display: flex; gap: 1rem; align-items: center; }
+  header .stat { color: #666; font-size: 13px; }
+  main { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 45px); }
+  #editor { overflow: auto; padding: 1rem 2rem; border-right: 1px solid #ddd; }
+  #editor .ProseMirror { outline: none; max-width: 48rem; }
+  #source { overflow: auto; margin: 0; padding: 1rem; font: 12px/1.5 ui-monospace, Menlo, monospace; background: #f6f8fa; }
+  #source .changed { background: #fff3b0; display: block; }
+  .asciidoc-raw { border: 1px dashed #b8c0cc; border-radius: 4px; margin: 0.75rem 0; padding: 0.25rem 0.75rem 0.5rem; background: #fafbfc; }
+  .asciidoc-raw-label { font-size: 11px; color: #8a94a3; text-transform: uppercase; letter-spacing: 0.04em; }
+  .asciidoc-raw textarea { width: 100%; font: 12px/1.5 ui-monospace, Menlo, monospace; }
+  .asciidoc-raw table { border-collapse: collapse; } .asciidoc-raw td, .asciidoc-raw th { border: 1px solid #ddd; padding: 0.2rem 0.4rem; }
+  .ProseMirror-selectednode.asciidoc-raw { outline: 2px solid #1565c0; }
+</style>
+</head>
+<body>
+<header><strong>tiptap-asciidoc</strong> <span class="stat" id="stat"></span></header>
+<main><div id="editor"></div><pre id="source"></pre></main>
+<script src="/asciidoctor.js"></script>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
