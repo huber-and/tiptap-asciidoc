@@ -12,7 +12,9 @@
     "demo": "vite demo"
   },
   "peerDependencies": {
-    "@asciidoctor/core": ">=2.2 <3"
+    "@asciidoctor/core": ">=2.2 <3",
+    "@tiptap/core": "^3",
+    "@tiptap/pm": "^3"
   },
   "devDependencies": {
     "@asciidoctor/core": "2.2.9",
@@ -23,5 +25,14 @@
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2"
-  }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./model": "./src/model.ts"
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "README.md"
+  ]
 }
