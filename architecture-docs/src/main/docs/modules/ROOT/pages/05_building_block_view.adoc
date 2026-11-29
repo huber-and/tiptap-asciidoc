@@ -17,6 +17,10 @@ ifndef::imagesdir[:imagesdir: ../images]
   HTML and writes constrained or unconstrained markup as the boundaries require. Wraps regenerated
   paragraphs to the original width.
 
+| `table.ts`
+| Simple tables: scans cell positions in the source, checks them against Asciidoctor's cells,
+  writes changed cells back in place, regenerates the table only when rows or columns change.
+
 | `extension.ts`
 | `AsciidocSource`: keeps the `src` attribute (original source) on headings, paragraphs and lists,
   and the written form (`unconstrained`) on bold, italic and code. `AsciidocXref`: cross-reference

@@ -9,7 +9,7 @@ ifndef::imagesdir[:imagesdir: ../images]
 
 | Q1
 | Round trip of real documents without edits, directly and through Tiptap's schema
-| 258 architecture documents from five repositories, all byte-identical
+| 259 architecture documents from five repositories, all byte-identical
 
 | Q2
 | Bold on two words in a paragraph of a real page
@@ -21,7 +21,11 @@ ifndef::imagesdir[:imagesdir: ../images]
 
 | Q4
 | Share of editable blocks in those documents
-| 4 928 of 6 085 blocks (81 %), up from 48 % in the first spike
+| 5 418 of 6 100 blocks (89 %), up from 48 % in the first spike
+
+| Q5
+| Change one cell of a table
+| Only that cell's text changes, in its original line
 |===
 
 Q1 runs on this repository's own documentation and on further directories given in

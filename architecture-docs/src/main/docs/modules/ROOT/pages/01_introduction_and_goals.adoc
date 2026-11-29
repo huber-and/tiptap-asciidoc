@@ -41,8 +41,8 @@ tiptap-asciidoc makes AsciiDoc editable in Tiptap/ProseMirror *without* that sid
 | must
 
 | R7
-| Edit cross-references, tables and admonitions visually.
-| should
+| Edit cross-references, tables, admonitions and description lists visually.
+| should (done for the simple forms)
 |===
 
 == Quality Goals
@@ -61,7 +61,7 @@ tiptap-asciidoc makes AsciiDoc editable in Tiptap/ProseMirror *without* that sid
 
 | 3
 | Coverage
-| Most blocks of typical architecture documentation are visually editable. The spike reaches 81 %.
+| Most blocks of typical architecture documentation are visually editable. The spike reaches 89 %.
 
 | 4
 | Independence

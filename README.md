@@ -14,10 +14,11 @@ first intended user.
    segments along that structure. Each segment keeps its exact source: block metadata lines
    (`[...]`, `[[id]]`, `.Title`), the block body, and the gap up to the next block, which holds
    blank lines, comments, attribute entries and preprocessor directives.
-2. Segments in the supported subset become editable ProseMirror nodes: section titles, paragraphs
-   and lists (nested, numbered, wrapped items), with bold, italic, monospace, URL links and
-   cross-references (`xref:`, `<<…>>`, with or without text) inline. The written form of each mark
-   (`*x*` or `**x**`) is kept. A block only becomes
+2. Segments in the supported subset become editable ProseMirror nodes: section titles, paragraphs,
+   lists (nested, numbered, wrapped items), admonition paragraphs (`NOTE:` …), description lists
+   (`term:: text`) and simple tables, with bold, italic, monospace, URL links and cross-references
+   (`xref:`, `<<…>>`, with or without text) inline. The written form of each mark (`*x*` or
+   `**x**`) is kept. A changed table cell is replaced in place; layout and other cells stay. A block only becomes
    editable if regenerating it gives back its exact source, so an edit never rewrites markup
    elsewhere in the block.
 3. Everything else is an **island** (`asciidocRaw`): kept verbatim, shown rendered, editable as
@@ -29,7 +30,7 @@ first intended user.
 ```ts
 import { parse, serialize, AsciidocExtensions } from 'tiptap-asciidoc'
 const doc = parse(Asciidoctor(), source)          // ProseMirror JSON
-const editor = new Editor({ extensions: [StarterKit, ...AsciidocExtensions], content: doc })
+const editor = new Editor({ extensions: [StarterKit, TableKit, ...AsciidocExtensions], content: doc })
 const out = serialize(editor.getJSON())          // === source until the author edits
 ```
 
@@ -37,16 +38,18 @@ const out = serialize(editor.getJSON())          // === source until the author 
 
 | Check | Result |
 |---|---|
-| Round trip without edits, 258 real arc42 `.adoc` files from five repositories | **byte-identical, all files** |
-| Same files through Tiptap's real schema (StarterKit + these extensions) | **byte-identical, all files** |
-| Editable blocks in those files | 4 928 of 6 085 (**81 %**), the rest are islands |
+| Round trip without edits, 259 real arc42 `.adoc` files from five repositories | **byte-identical, all files** |
+| Same files through Tiptap's real schema (StarterKit, TableKit + these extensions) | **byte-identical, all files** |
+| Editable blocks in those files | 5 418 of 6 100 (**89 %**), the rest are islands |
+| Change one table cell | only that cell's text changes, in its original line |
 | Bold on two words in a paragraph (demo, real page) | only that paragraph's lines change |
 | Edit a list item / an xref's text / insert a paragraph | only the list / that reference / the new lines change |
 
 Coverage grew from 48 % (first spike) to 60 % (inline subs without typographic replacements), 62 %
-(nested and numbered lists), 67 % (cross-references) and 81 % (keeping `**x**` where `*x*` would
-also be valid). The largest remaining islands are tables, conditional blocks (`ifdef`), compound
-blocks and document headers.
+(nested and numbered lists), 67 % (cross-references), 81 % (keeping `**x**` where `*x*` would
+also be valid), 82 % (admonition paragraphs, description lists) and 89 % (simple tables). The
+largest remaining islands are conditional blocks (`ifdef`), compound blocks, listings and document
+headers.
 
 ## Findings
 
@@ -66,8 +69,8 @@ blocks and document headers.
 
 ## Next steps
 
-1. Simple tables, admonition paragraphs, description lists.
-2. Keep the original line breaks of an edited paragraph where possible (minimal diff).
+1. Keep the original line breaks of an edited paragraph where possible (minimal diff).
+2. Compound blocks (example, sidebar, delimited admonitions) with editable content.
 3. Package build and API docs, then publishing. The arc42 documentation is in
    [`architecture-docs/`](architecture-docs/) (`npm install && npm run build` there).
 

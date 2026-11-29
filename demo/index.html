@@ -17,6 +17,15 @@
   .asciidoc-raw textarea { width: 100%; font: 12px/1.5 ui-monospace, Menlo, monospace; }
   .asciidoc-raw table { border-collapse: collapse; } .asciidoc-raw td, .asciidoc-raw th { border: 1px solid #ddd; padding: 0.2rem 0.4rem; }
   .asciidoc-xref { color: #1565c0; text-decoration: underline dotted; }
+  .ProseMirror table { border-collapse: collapse; width: 100%; margin: 0.75rem 0; }
+  .ProseMirror td, .ProseMirror th { border: 1px solid #ccd; padding: 0.3rem 0.5rem; vertical-align: top; }
+  .ProseMirror th { background: #f3f5f8; }
+  .ProseMirror td p, .ProseMirror th p { margin: 0; }
+  .asciidoc-admonition { border-left: 4px solid #217ee7; padding: 0.25rem 0.75rem; margin: 0.75rem 0; }
+  .asciidoc-admonition::before { content: attr(data-admonition); font-size: 11px; font-weight: 600; color: #217ee7; display: block; }
+  .asciidoc-admonition.warning, .asciidoc-admonition.caution { border-color: #f70; }
+  .asciidoc-admonition.tip { border-color: #41af46; }
+  .asciidoc-dlist dt { font-weight: 600; } .asciidoc-dlist dd { margin: 0 0 0.5rem 1.25rem; }
   .ProseMirror-selectednode.asciidoc-raw { outline: 2px solid #1565c0; }
 </style>
 </head>

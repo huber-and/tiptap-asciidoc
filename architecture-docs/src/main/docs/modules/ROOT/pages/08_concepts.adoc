@@ -18,6 +18,14 @@ a second line.
 
 Concatenating all segments gives back the source, which is the basis of R2.
 
+== Tables
+
+A table is editable only in its simple form: PSV with `|`, inline content, no cell specifiers
+(`2+|`, `a|`, `^|`), no spans. Each cell keeps its position in the source. If the table keeps its
+shape, a changed cell replaces exactly its text, so padding, one-cell-per-line layouts and the
+other cells stay as written. Adding or removing rows or columns regenerates the table with one
+row per line; title and attribute lines are kept.
+
 == Change detection
 
 Tiptap splits text nodes differently from the parser and adds default attributes to marks
