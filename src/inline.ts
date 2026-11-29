@@ -95,9 +95,12 @@ export function inlineToAsciiDoc (nodes: TextNode[]): string {
     let j = i + 1
     if (xref) while (j < nodes.length && nodes[j].marks?.some((m) => m.type === 'xref' && m.attrs.target === xref.attrs.target)) j++
     else if (link) while (j < nodes.length && nodes[j].marks?.some((m) => m.type === 'link' && m.attrs.href === link.attrs.href)) j++
+    else while (j < nodes.length && !nodes[j].marks?.some((m) => m.type === 'link' || m.type === 'xref')) j++
     const run = nodes.slice(i, j)
+    // Constrained markup must not touch a word character outside the run either.
+    const after = nodes[j]?.text[0] ?? ''
     if (xref) {
-      const inner = formatted(run.map((n) => ({ ...n, marks: n.marks?.filter((x) => x.type !== 'xref') })), out)
+      const inner = formatted(run.map((n) => ({ ...n, marks: n.marks?.filter((x) => x.type !== 'xref') })), '')
       const text = run.map((n) => n.text).join('')
       // A reference without own text shows its target; it is written back without text while the
       // author has not changed that.
@@ -108,22 +111,22 @@ export function inlineToAsciiDoc (nodes: TextNode[]): string {
         : auto ? `xref:${xref.attrs.target}[]` : `xref:${xref.attrs.target}[${inner.replace(/]/g, '\\]')}]`
     } else if (link) {
       const text = run.map((n) => n.text).join('')
-      const inner = formatted(run.map((n) => ({ ...n, marks: n.marks?.filter((x) => x.type !== 'link') })), out)
+      const inner = formatted(run.map((n) => ({ ...n, marks: n.marks?.filter((x) => x.type !== 'link') })), '')
       out += text === link.attrs.href && !run.some((n) => n.marks?.some((x) => x.type !== 'link')) ? link.attrs.href : `${link.attrs.href}[${inner.replace(/]/g, '\\]')}]`
     } else {
-      out += formatted(run, out)
+      out += formatted(run, out, after)
     }
     i = j
   }
   return out
 }
 
-function formatted (nodes: TextNode[], before: string): string {
+function formatted (nodes: TextNode[], before: string, after = ''): string {
   let out = ''
   nodes.forEach((n, idx) => {
     let s = escapeText(n.text)
     const prev = (before + out).slice(-1)
-    const next = nodes[idx + 1]?.text[0] ?? ''
+    const next = idx + 1 < nodes.length ? nodes[idx + 1].text[0] ?? '' : after
     const constrained = !WORD.test(prev) && !WORD.test(next) && !/^\s|\s$/.test(n.text)
     for (const mark of n.marks ?? []) {
       const d = mark.type === 'bold' ? '*' : mark.type === 'italic' ? '_' : mark.type === 'code' ? '`' : ''
