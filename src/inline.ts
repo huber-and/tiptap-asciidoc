@@ -2,7 +2,26 @@
 // monospace, links. Parsing goes through Asciidoctor's own inline conversion (so the reading is
 // Asciidoctor's), then a tiny HTML reader that accepts only the tags this subset produces.
 
-export type Mark = { type: 'bold' | 'italic' | 'code' } | { type: 'link'; attrs: { href: string } }
+export type Mark =
+  | { type: 'bold' | 'italic' | 'code'; attrs?: { unconstrained?: boolean } }
+  | { type: 'link'; attrs: { href: string } }
+  | { type: 'xref'; attrs: { target: string; form: 'macro' | 'angle' | 'macro-auto' | 'angle-auto' } }
+
+/** Cross-references travel through Asciidoctor as links to this placeholder origin. */
+export const XREF_ORIGIN = 'https://xref.invalid/'
+
+/**
+ * Replaces cross-references that have link text with placeholder links, so Asciidoctor's inline
+ * conversion keeps their target and form. References without text stay as they are (and make the
+ * block an island: their text is derived from the target, not written by the author).
+ */
+export function protectXrefs (text: string): string {
+  const ph = (t: string, form: string, label: string) => `${XREF_ORIGIN}${encodeURIComponent(JSON.stringify({ t, form }))}[${label}]`
+  return text
+    .replace(/xref:([^\s\[]+)\[([^\]]*)\]/g, (_, t, label) => (label ? ph(t, 'macro', label) : ph(t, 'macro-auto', t)))
+    .replace(/<<([^>,\s]+),\s*([^>]+)>>/g, (_, t, label) => ph(t, 'angle', label))
+    .replace(/<<([^>,\s]+)>>/g, (_, t) => ph(t, 'angle-auto', t))
+}
 export type TextNode = { type: 'text'; text: string; marks?: Mark[] }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
@@ -30,14 +49,22 @@ export function htmlToInline (html: string): TextNode[] | null {
     const type = tag === 'strong' ? 'bold' : tag === 'em' ? 'italic' : tag === 'code' ? 'code' : tag === 'a' ? 'link' : null
     if (!type) return null
     if (close) {
-      if (stack.pop()?.type !== type) return null
+      const open = stack.pop()?.type
+      if (open !== type && !(type === 'link' && open === 'xref')) return null
       continue
     }
     if (type === 'link') {
       const href = attrs.match(/href="([^"]*)"/)?.[1]
       // Only plain links: xrefs, anchors and links with roles or windows are not round-trippable here.
-      if (!href || /class=|target=|data-/.test(attrs) || !/^(https?|mailto):/.test(href)) return null
-      stack.push({ type: 'link', attrs: { href: decode(href) } })
+      if (!href || /target=|data-/.test(attrs) || !/^(https?|mailto):/.test(href)) return null
+      const url = decode(href)
+      if (url.startsWith(XREF_ORIGIN)) {
+        const { t, form } = JSON.parse(decodeURIComponent(url.slice(XREF_ORIGIN.length)))
+        stack.push({ type: 'xref', attrs: { target: t, form } })
+      } else {
+        if (/class=/.test(attrs) && !/class="bare"/.test(attrs)) return null
+        stack.push({ type: 'link', attrs: { href: url } })
+      }
     } else {
       if (attrs.trim()) return null
       stack.push({ type } as Mark)
@@ -63,11 +90,23 @@ export function inlineToAsciiDoc (nodes: TextNode[]): string {
   let out = ''
   // Group runs by link first (links wrap formatted text), then apply formatting marks.
   for (let i = 0; i < nodes.length; ) {
+    const xref = nodes[i].marks?.find((m) => m.type === 'xref') as Extract<Mark, { type: 'xref' }> | undefined
     const link = nodes[i].marks?.find((m) => m.type === 'link') as Extract<Mark, { type: 'link' }> | undefined
     let j = i + 1
-    if (link) while (j < nodes.length && nodes[j].marks?.some((m) => m.type === 'link' && m.attrs.href === link.attrs.href)) j++
+    if (xref) while (j < nodes.length && nodes[j].marks?.some((m) => m.type === 'xref' && m.attrs.target === xref.attrs.target)) j++
+    else if (link) while (j < nodes.length && nodes[j].marks?.some((m) => m.type === 'link' && m.attrs.href === link.attrs.href)) j++
     const run = nodes.slice(i, j)
-    if (link) {
+    if (xref) {
+      const inner = formatted(run.map((n) => ({ ...n, marks: n.marks?.filter((x) => x.type !== 'xref') })), out)
+      const text = run.map((n) => n.text).join('')
+      // A reference without own text shows its target; it is written back without text while the
+      // author has not changed that.
+      const auto = xref.attrs.form.endsWith('-auto') && text === xref.attrs.target && !run.some((n) => n.marks?.some((x) => x.type !== 'xref'))
+      const angle = xref.attrs.form.startsWith('angle')
+      out += angle
+        ? auto ? `<<${xref.attrs.target}>>` : `<<${xref.attrs.target},${inner}>>`
+        : auto ? `xref:${xref.attrs.target}[]` : `xref:${xref.attrs.target}[${inner.replace(/]/g, '\\]')}]`
+    } else if (link) {
       const text = run.map((n) => n.text).join('')
       const inner = formatted(run.map((n) => ({ ...n, marks: n.marks?.filter((x) => x.type !== 'link') })), out)
       out += text === link.attrs.href && !run.some((n) => n.marks?.some((x) => x.type !== 'link')) ? link.attrs.href : `${link.attrs.href}[${inner.replace(/]/g, '\\]')}]`
@@ -88,11 +127,38 @@ function formatted (nodes: TextNode[], before: string): string {
     const constrained = !WORD.test(prev) && !WORD.test(next) && !/^\s|\s$/.test(n.text)
     for (const mark of n.marks ?? []) {
       const d = mark.type === 'bold' ? '*' : mark.type === 'italic' ? '_' : mark.type === 'code' ? '`' : ''
-      if (d) s = constrained ? `${d}${s}${d}` : `${d}${d}${s}${d}${d}`
+      // The author's form wins where it is valid: `**x**` stays unconstrained even where `*x*` would do.
+      const double = !constrained || (mark as any).attrs?.unconstrained
+      if (d) s = double ? `${d}${d}${s}${d}${d}` : `${d}${s}${d}`
     }
     out += s
   })
   return out
+}
+
+/**
+ * Marks formatting written in unconstrained form (`**x**`) where the constrained one would also be
+ * valid, so regenerating gives back the source. Returns false if the source still is not matched.
+ */
+export function matchForms (nodes: TextNode[], source: string): boolean {
+  const firstDiff = () => {
+    const out = inlineToAsciiDoc(nodes)
+    let i = 0
+    while (i < out.length && i < source.length && out[i] === source[i]) i++
+    return i === out.length && i === source.length ? Infinity : i
+  }
+  let best = firstDiff()
+  for (const n of nodes) {
+    for (const m of n.marks ?? []) {
+      if (best === Infinity) return true
+      if (m.type !== 'bold' && m.type !== 'italic' && m.type !== 'code') continue
+      ;(m as any).attrs = { unconstrained: true }
+      const d = firstDiff()
+      if (d > best) best = d
+      else delete (m as any).attrs
+    }
+  }
+  return best === Infinity
 }
 
 /** Characters that would start markup in plain text are not escaped in the subset; see `canRoundTrip`. */

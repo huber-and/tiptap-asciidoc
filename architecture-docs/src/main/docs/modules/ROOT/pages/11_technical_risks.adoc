@@ -9,7 +9,8 @@ ifndef::imagesdir[:imagesdir: ../images]
 
 | Coverage stays too low for authors to accept the editor
 | medium
-| Extend the subset by measured priority: complex lists, xrefs, tables (see chapter 10).
+| Extend the subset by measured priority. Lists and xrefs are done (81 %), next are tables and
+  admonition paragraphs (see chapter 10).
 
 | Edited paragraphs are re-wrapped, so a one-word change can move line breaks
 | low

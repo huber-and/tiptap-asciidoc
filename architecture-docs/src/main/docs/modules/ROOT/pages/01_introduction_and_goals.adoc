@@ -61,7 +61,7 @@ tiptap-asciidoc makes AsciiDoc editable in Tiptap/ProseMirror *without* that sid
 
 | 3
 | Coverage
-| Most blocks of typical architecture documentation are visually editable. The spike reaches 60 %.
+| Most blocks of typical architecture documentation are visually editable. The spike reaches 81 %.
 
 | 4
 | Independence

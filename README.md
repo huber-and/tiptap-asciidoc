@@ -14,8 +14,10 @@ first intended user.
    segments along that structure. Each segment keeps its exact source: block metadata lines
    (`[...]`, `[[id]]`, `.Title`), the block body, and the gap up to the next block, which holds
    blank lines, comments, attribute entries and preprocessor directives.
-2. Segments in the supported subset become editable ProseMirror nodes: section titles, paragraphs,
-   and single-level lists, with bold, italic, monospace and URL links inline. A block only becomes
+2. Segments in the supported subset become editable ProseMirror nodes: section titles, paragraphs
+   and lists (nested, numbered, wrapped items), with bold, italic, monospace, URL links and
+   cross-references (`xref:`, `<<…>>`, with or without text) inline. The written form of each mark
+   (`*x*` or `**x**`) is kept. A block only becomes
    editable if regenerating it gives back its exact source, so an edit never rewrites markup
    elsewhere in the block.
 3. Everything else is an **island** (`asciidocRaw`): kept verbatim, shown rendered, editable as
@@ -25,9 +27,9 @@ first intended user.
    body, wrapped to the block's original width, and keeps its metadata and gap.
 
 ```ts
-import { parse, serialize, AsciidocSource, AsciidocRaw } from 'tiptap-asciidoc'
+import { parse, serialize, AsciidocExtensions } from 'tiptap-asciidoc'
 const doc = parse(Asciidoctor(), source)          // ProseMirror JSON
-const editor = new Editor({ extensions: [StarterKit, AsciidocSource, AsciidocRaw.configure({ render })], content: doc })
+const editor = new Editor({ extensions: [StarterKit, ...AsciidocExtensions], content: doc })
 const out = serialize(editor.getJSON())          // === source until the author edits
 ```
 
@@ -35,35 +37,38 @@ const out = serialize(editor.getJSON())          // === source until the author 
 
 | Check | Result |
 |---|---|
-| Round trip without edits, 235 real arc42 `.adoc` files (antora-studio, atlassian-tools and two internal documentation projects) | **byte-identical, all files** |
-| Editable blocks in those files | 3 534 of 5 905 (**60 %**), the rest are islands |
-| Bold on two words in a paragraph (demo, real page) | only that paragraph's 2 lines change |
-| Edit a list item / insert a paragraph | only the list / the new lines change |
+| Round trip without edits, 258 real arc42 `.adoc` files from five repositories | **byte-identical, all files** |
+| Same files through Tiptap's real schema (StarterKit + these extensions) | **byte-identical, all files** |
+| Editable blocks in those files | 4 928 of 6 085 (**81 %**), the rest are islands |
+| Bold on two words in a paragraph (demo, real page) | only that paragraph's lines change |
+| Edit a list item / an xref's text / insert a paragraph | only the list / that reference / the new lines change |
 
-Most common islands (from 2 371): other blocks (1 134; to be analysed), complex lists (632: nested,
-continuations, numbered `1.`), tables (449), document headers and titles with markup (425),
-paragraphs with xrefs or links in macro form (292).
+Coverage grew from 48 % (first spike) to 60 % (inline subs without typographic replacements), 62 %
+(nested and numbered lists), 67 % (cross-references) and 81 % (keeping `**x**` where `*x*` would
+also be valid). The largest remaining islands are tables, conditional blocks (`ifdef`), compound
+blocks and document headers.
 
 ## Findings
 
 * Asciidoctor's typographic replacements (`'` becomes `’`) and attribute references broke the
   "regenerates to the same source" check. Inline text is now converted with only
-  `specialcharacters`, `quotes` and `macros`. Apostrophes, `--` and `{attr}` stay plain text.
-* Tiptap adds default attributes to marks (`target` and `rel` on links) and splits text nodes
-  differently. The "unchanged" check therefore compares the AsciiDoc that a node would generate,
-  not its JSON.
-* Tiptap's trailing-node extension appends an empty paragraph. Empty paragraphs have no AsciiDoc
-  form and are skipped.
+  `specialcharacters`, `quotes` and `macros`.
+* Authors often write unconstrained markup (`**never**`) where constrained would do. The form is
+  kept as a mark attribute, so an edit elsewhere never rewrites it.
+* Cross-references pass through Asciidoctor as placeholder links to keep target and form.
+* Tiptap adds default attributes to marks and splits text nodes differently. The "unchanged" check
+  compares the AsciiDoc that a node would generate, not its JSON. A schema test proves that every
+  node, mark and attribute survives Tiptap's schema.
+* Tiptap's trailing-node extension appends an empty paragraph. Empty paragraphs are skipped.
 * Asciidoctor.js 2.x (Opal) breaks when a bundler wraps it as a strict ES module (Vite). The demo
   loads its browser build as a classic script.
 * Islands render Asciidoctor HTML. A host that shows untrusted documents must sanitise it.
 
 ## Next steps
 
-1. Lists with nesting and continuations, numbered lists, admonition paragraphs, simple tables.
-2. xrefs and other macros as atom inline nodes with their source (link text editable).
-3. Keep the original line breaks of an edited paragraph where possible (minimal diff).
-4. Package build and API docs, then publishing. The arc42 documentation is in
+1. Simple tables, admonition paragraphs, description lists.
+2. Keep the original line breaks of an edited paragraph where possible (minimal diff).
+3. Package build and API docs, then publishing. The arc42 documentation is in
    [`architecture-docs/`](architecture-docs/) (`npm install && npm run build` there).
 
 ## Run

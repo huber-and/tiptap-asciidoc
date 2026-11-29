@@ -18,6 +18,8 @@ ifndef::imagesdir[:imagesdir: ../images]
   paragraphs to the original width.
 
 | `extension.ts`
-| `AsciidocSource`: keeps the `src` attribute (original source) on headings, paragraphs and lists
-  inside the editor. `AsciidocRaw`: the island node, shown rendered and editable as source.
+| `AsciidocSource`: keeps the `src` attribute (original source) on headings, paragraphs and lists,
+  and the written form (`unconstrained`) on bold, italic and code. `AsciidocXref`: cross-reference
+  mark with target and form. `AsciidocRaw`: the island node, shown rendered and editable as source.
+  `AsciidocExtensions` bundles all three.
 |===

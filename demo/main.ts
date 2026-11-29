@@ -1,6 +1,6 @@
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { parse, serialize, AsciidocRaw, AsciidocSource } from '../src/index.ts'
+import { parse, serialize, AsciidocRaw, AsciidocSource, AsciidocXref } from '../src/index.ts'
 import sample from './sample.adoc?raw'
 
 const asciidoctor = (window as any).Asciidoctor()
@@ -32,7 +32,7 @@ const show = (text: string) => {
 
 const editor = new Editor({
   element: document.getElementById('editor')!,
-  extensions: [StarterKit.configure({ link: { openOnClick: false } }), AsciidocSource, AsciidocRaw.configure({ render })],
+  extensions: [StarterKit.configure({ link: { openOnClick: false } }), AsciidocSource, AsciidocXref, AsciidocRaw.configure({ render })],
   content: doc,
   onUpdate: ({ editor }) => show(serialize(editor.getJSON() as any)),
 })

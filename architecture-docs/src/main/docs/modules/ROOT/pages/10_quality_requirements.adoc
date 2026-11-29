@@ -8,8 +8,8 @@ ifndef::imagesdir[:imagesdir: ../images]
 | ID | Scenario | Result in the spike (2026-11-28)
 
 | Q1
-| Round trip of real documents without edits
-| 235 architecture documents from four repositories, all byte-identical
+| Round trip of real documents without edits, directly and through Tiptap's schema
+| 258 architecture documents from five repositories, all byte-identical
 
 | Q2
 | Bold on two words in a paragraph of a real page
@@ -21,7 +21,7 @@ ifndef::imagesdir[:imagesdir: ../images]
 
 | Q4
 | Share of editable blocks in those documents
-| 3 534 of 5 905 blocks (60 %)
+| 4 928 of 6 085 blocks (81 %), up from 48 % in the first spike
 |===
 
 Q1 runs on this repository's own documentation and on further directories given in

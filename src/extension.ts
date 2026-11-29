@@ -1,6 +1,6 @@
 // Tiptap integration: carries the source-preserving attributes through the editor and shows
 // everything outside the supported subset as an AsciiDoc "island".
-import { Extension, Node, mergeAttributes } from '@tiptap/core'
+import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core'
 
 /** Keeps `src` (original source of the block) and `marker` (list marker) on the editable nodes. */
 export const AsciidocSource = Extension.create({
@@ -13,6 +13,11 @@ export const AsciidocSource = Extension.create({
           src: { default: null, rendered: false, keepOnSplit: false },
           marker: { default: null, rendered: false, keepOnSplit: false },
         },
+      },
+      {
+        // `**x**` written where `*x*` would do: kept so that untouched markup is not rewritten.
+        types: ['bold', 'italic', 'code'],
+        attributes: { unconstrained: { default: null, rendered: false } },
       },
     ]
   },
@@ -90,3 +95,25 @@ export const AsciidocRaw = Node.create<{ render: RawRenderer }>({
     }
   },
 })
+
+/**
+ * A cross-reference (`xref:target[text]`, `<<target,text>>`, or without text). The target and the
+ * written form are kept, the text is editable like any text.
+ */
+export const AsciidocXref = Mark.create({
+  name: 'xref',
+  inclusive: false,
+  excludes: 'link',
+  addAttributes () {
+    return { target: { default: '' }, form: { default: 'macro' } }
+  },
+  parseHTML () {
+    return [{ tag: 'a[data-xref]', getAttrs: (el) => ({ target: (el as HTMLElement).dataset.xref, form: (el as HTMLElement).dataset.form ?? 'macro' }) }]
+  },
+  renderHTML ({ HTMLAttributes }) {
+    return ['a', { class: 'asciidoc-xref', 'data-xref': HTMLAttributes.target, 'data-form': HTMLAttributes.form, title: `xref: ${HTMLAttributes.target}` }, 0]
+  },
+})
+
+/** All extensions needed besides a Tiptap starter kit (paragraph, heading, lists, bold, italic, code, link). */
+export const AsciidocExtensions = [AsciidocSource, AsciidocRaw, AsciidocXref]
