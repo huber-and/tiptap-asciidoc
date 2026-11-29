@@ -4,6 +4,7 @@
   "private": true,
   "description": "AsciiDoc for Tiptap/ProseMirror with a source-preserving round trip (spike)",
   "license": "MIT",
+  "author": "Andreas Huber",
   "type": "module",
   "scripts": {
     "test": "vitest run",
