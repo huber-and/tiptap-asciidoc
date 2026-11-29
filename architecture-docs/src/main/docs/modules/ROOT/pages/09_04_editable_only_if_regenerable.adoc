@@ -1,0 +1,12 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[adr-4]]
+= 9.4 ADR-4: Editable only if regeneration gives back the source
+
+*Status*: accepted
+
+*Context*: A block can be modelled only partially: a paragraph may contain markup outside the subset, or use a form the serialiser writes differently. Editing such a block would rewrite parts the author did not touch.
+
+*Decision*: A block becomes editable only if serialising its parsed form reproduces its source (whitespace-normalised). Otherwise it is an island.
+
+*Consequences*: An edit never changes markup the author did not touch. The share of editable blocks is a direct measure of the subset's coverage (60 % in the spike).

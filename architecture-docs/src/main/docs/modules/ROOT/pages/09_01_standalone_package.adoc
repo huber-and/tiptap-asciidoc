@@ -1,0 +1,12 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[adr-1]]
+= 9.1 ADR-1: A standalone package, independent of Antora
+
+*Status*: accepted
+
+*Context*: The visual editor started as an idea inside Antora Studio. A visual AsciiDoc editor that keeps the source intact is useful far beyond Antora: no such package existed on npm in November 2026.
+
+*Decision*: A separate repository and npm package under the MIT licence. Antora Studio uses it as a dependency and adds Antora-specific features (resource IDs, includes) on its side.
+
+*Consequences*: The package can be published, adopted or donated on its own. Its API must stay small and host-neutral.

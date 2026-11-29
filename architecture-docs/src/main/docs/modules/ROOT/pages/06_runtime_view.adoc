@@ -1,0 +1,21 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-runtime-view]]
+= 6. Runtime View
+
+== Load
+
+. Asciidoctor loads the document with `sourcemap` and safe mode `secure`.
+. Section titles and top-level blocks give the segment start lines. Metadata lines directly above
+  (block attributes, anchors, block titles) belong to the segment.
+. Each segment's lines up to the next segment are split into body and gap.
+. Supported blocks whose regenerated form equals their source become editable nodes with a `src`
+  attribute. Everything else becomes an `asciidocRaw` island. The document header is always an
+  island.
+
+== Save
+
+. For each top-level node: an island emits its source and gap. An editable node whose fingerprint
+  is unchanged emits prefix, body and gap verbatim.
+. A changed node emits its prefix, a regenerated body (paragraphs wrapped to the original width) and
+  its gap. A new node gets blank lines around it. An empty paragraph emits nothing.

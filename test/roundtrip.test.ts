@@ -9,6 +9,7 @@ import { parse, serialize, type PMNode } from '../src/model.ts'
 
 const asciidoctor = Asciidoctor()
 const ROOTS = [
+  new URL('../architecture-docs/src', import.meta.url).pathname,
   join(homedir(), 'git/huber-and/antora-studio/architecture-docs/src'),
   join(homedir(), 'git/huber-and/atlassian-tools/architecture-docs/src'),
   // More directories, e.g. internal documentation: ROUNDTRIP_DIRS=/a:/b npm test

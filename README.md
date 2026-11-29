@@ -63,7 +63,8 @@ paragraphs with xrefs or links in macro form (292).
 1. Lists with nesting and continuations, numbered lists, admonition paragraphs, simple tables.
 2. xrefs and other macros as atom inline nodes with their source (link text editable).
 3. Keep the original line breaks of an edited paragraph where possible (minimal diff).
-4. Package build, API docs, arc42 documentation as in the other projects, then publishing.
+4. Package build and API docs, then publishing. The arc42 documentation is in
+   [`architecture-docs/`](architecture-docs/) (`npm install && npm run build` there).
 
 ## Run
 

@@ -1,0 +1,25 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-technical-risks]]
+= 11. Risks and Technical Debts
+
+[options="header",cols="2,1,3"]
+|===
+| Risk | Rating | Mitigation
+
+| Coverage stays too low for authors to accept the editor
+| medium
+| Extend the subset by measured priority: complex lists, xrefs, tables (see chapter 10).
+
+| Edited paragraphs are re-wrapped, so a one-word change can move line breaks
+| low
+| Keep original line breaks where possible (planned).
+
+| Asciidoctor.js 2.x is not strict-mode safe
+| low
+| Documented. Hosts load the classic browser build. Re-evaluate with Asciidoctor.js 4.
+
+| Tiptap changes how it represents marks or nodes
+| low
+| The fingerprint compares generated AsciiDoc, not Tiptap's JSON.
+|===

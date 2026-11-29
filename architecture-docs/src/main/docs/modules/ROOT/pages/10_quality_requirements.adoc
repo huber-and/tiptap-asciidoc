@@ -1,0 +1,28 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-quality-scenarios]]
+= 10. Quality Requirements
+
+[options="header",cols="1,2,3"]
+|===
+| ID | Scenario | Result in the spike (2026-11-28)
+
+| Q1
+| Round trip of real documents without edits
+| 235 architecture documents from four repositories, all byte-identical
+
+| Q2
+| Bold on two words in a paragraph of a real page
+| Only that paragraph's two lines change
+
+| Q3
+| Edit a list item; insert a paragraph after a heading
+| Only the list, or only the new lines, change
+
+| Q4
+| Share of editable blocks in those documents
+| 3 534 of 5 905 blocks (60 %)
+|===
+
+Q1 runs on this repository's own documentation and on further directories given in
+`ROUNDTRIP_DIRS`.

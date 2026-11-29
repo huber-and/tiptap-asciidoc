@@ -1,0 +1,12 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[adr-2]]
+= 9.2 ADR-2: Source-preserving segments and islands
+
+*Status*: accepted
+
+*Context*: Converting AsciiDoc to a document model and back is lossy: line breaks, attribute forms, comments, conditionals and many constructs have no place in a WYSIWYG model. Full lossless conversion would mean modelling all of AsciiDoc.
+
+*Decision*: Keep the exact source of every block in the document (see xref:08_concepts.adoc[]). Model only a subset as editable nodes. Everything else becomes an island that is copied on save.
+
+*Consequences*: Round trips are exact for any document, whatever constructs it uses: 235 real architecture documents in the spike, all byte-identical. Islands are not visually editable, so coverage grows only by extending the subset.

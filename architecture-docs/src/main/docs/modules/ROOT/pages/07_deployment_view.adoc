@@ -1,0 +1,8 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-deployment-view]]
+= 7. Deployment View
+
+An npm package (ES module with TypeScript types) with `@asciidoctor/core`, `@tiptap/core` and
+`@tiptap/pm` as peer dependencies. It runs wherever the host runs: browser, Electron renderer, Node.js
+(parse and serialise without an editor). Publishing is planned after the spike.

@@ -1,0 +1,36 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-concepts]]
+= 8. Cross-cutting Concepts
+
+== Segments
+
+A segment is `prefix` + `body` + `gap`, all as original text:
+
+[source,asciidoc]
+----
+[[intro]]                        <- prefix (anchor, block attributes, block title)
+First paragraph with *bold* and  <- body
+a second line.
+                                 <- gap: blank lines, comments, attribute entries,
+// a comment                        ifdef/endif lines, up to the next segment
+----
+
+Concatenating all segments gives back the source, which is the basis of R2.
+
+== Change detection
+
+Tiptap splits text nodes differently from the parser and adds default attributes to marks
+(`target` and `rel` on links). Comparing JSON would report changes that did not happen. The
+fingerprint is therefore the AsciiDoc a node would generate.
+
+== Inline subset
+
+Inline text is read with Asciidoctor's substitutions `specialcharacters`, `quotes` and `macros`
+only. Typographic replacements (`'` to `’`) and attribute references (`+{name}+`) are not marks, so
+they stay as typed and survive regeneration.
+
+== Security
+
+Island HTML comes from the host's renderer. The library's default renderer escapes the source. A
+host that displays untrusted documents must sanitise rendered HTML.

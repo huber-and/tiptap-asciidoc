@@ -1,0 +1,85 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-introduction-and-goals]]
+= 1. Introduction and Goals
+
+AsciiDoc documentation lives in Git. Authors who do not want to write markup ask for a visual
+editor, but every visual editor that converts a document into its own model and back rewrites the
+file: line breaks move, attribute lines change their form, comments and conditional blocks
+disappear. The diff in the pull request then shows the whole file, and reviews become impossible.
+
+tiptap-asciidoc makes AsciiDoc editable in Tiptap/ProseMirror *without* that side effect.
+
+== Requirements Overview
+
+[options="header",cols="1,3,1"]
+|===
+| ID | Requirement | Priority
+
+| R1
+| Load an AsciiDoc document into a ProseMirror document.
+| must
+
+| R2
+| Serialise an unchanged document to exactly its source, byte for byte.
+| must
+
+| R3
+| An edit changes only the lines of the edited block.
+| must
+
+| R4
+| Show every construct the editor does not model, and keep it unchanged.
+| must
+
+| R5
+| Edit section titles, paragraphs and lists with inline formatting and links visually.
+| must
+
+| R6
+| Work in the browser and in Node.js, independent of Antora.
+| must
+
+| R7
+| Edit cross-references, tables and admonitions visually.
+| should
+|===
+
+== Quality Goals
+
+[options="header",cols="1,2,3"]
+|===
+| Priority | Quality Goal | Scenario
+
+| 1
+| Source fidelity
+| Opening and saving any real document without edits produces a byte-identical file.
+
+| 2
+| Local edits
+| Making two words bold changes only the lines of that paragraph in the diff.
+
+| 3
+| Coverage
+| Most blocks of typical architecture documentation are visually editable. The spike reaches 60 %.
+
+| 4
+| Independence
+| Usable with any Tiptap setup and any host application, not only Antora Studio.
+|===
+
+== Stakeholders
+
+[options="header",cols="1,3"]
+|===
+| Role | Expectation
+
+| Author who prefers visual editing
+| Edits text without knowing AsciiDoc syntax and without breaking the file.
+
+| Reviewer
+| Sees only real changes in the diff.
+
+| Host application developer (e.g. Antora Studio)
+| A small API: `parse`, `serialize`, two Tiptap extensions.
+|===

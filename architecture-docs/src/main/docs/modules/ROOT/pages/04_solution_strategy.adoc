@@ -1,0 +1,28 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-solution-strategy]]
+= 4. Solution Strategy
+
+[options="header",cols="1,2,2"]
+|===
+| Goal | Approach | Why it works
+
+| Source fidelity (R2)
+| Keep the exact source of every block, including the lines around it, in the ProseMirror document.
+| Serialisation of an unchanged block is a copy, not a conversion.
+
+| Local edits (R3)
+| Compare each node with its state when parsed; regenerate only changed nodes, keep their
+  metadata lines and gaps.
+| Unchanged neighbours are copied, so the diff is limited to the edited block.
+
+| Nothing is lost (R4)
+| Everything outside the supported subset becomes an opaque island node.
+| The editor cannot change what it does not understand.
+
+| Correct reading of AsciiDoc
+| Asciidoctor decides where blocks start and how inline markup is read.
+| No second parser that could disagree with the one that renders the site.
+|===
+
+Details in xref:09_02_segments_and_islands.adoc[] and xref:09_04_editable_only_if_regenerable.adoc[].

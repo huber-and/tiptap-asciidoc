@@ -1,0 +1,40 @@
+# Antora playbook for local previews of the architecture documentation.
+# Reads the working tree, so uncommitted edits show up without a commit.
+site:
+  title: tiptap-asciidoc — Architecture
+  start_page: docs::index.adoc
+content:
+  edit_url: ~
+  sources:
+    # Resolved relative to this playbook, so ../ is the repository root.
+    - url: ../
+      edit_url: ~
+      version: main
+      start_paths:
+        - architecture-docs/src/main/docs
+asciidoc:
+  attributes:
+    sectanchors: true
+output:
+  dir: ./target/docs
+  destinations:
+  # Antora 3.2.0 changed file-publisher: once `destinations` is set, the fs
+  # destination implied by `output.dir` is only added if an explicit `fs`
+  # entry (with no path of its own) is present here too.
+  - provider: fs
+  - provider: archive
+    path: ./target/architecture-docs.zip
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+runtime:
+  fetch: true
+  cache_dir: ./target/cache
+  log:
+    format: pretty
+    failure_level: warn
+antora:
+  extensions:
+    - require: '@antora/lunr-extension'
+      index_latest_only: true

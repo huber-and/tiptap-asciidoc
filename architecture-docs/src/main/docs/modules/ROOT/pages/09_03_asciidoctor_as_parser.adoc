@@ -1,0 +1,12 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[adr-3]]
+= 9.3 ADR-3: Asciidoctor.js as the parser, provided by the host
+
+*Status*: accepted
+
+*Context*: Block boundaries and inline markup must be read exactly as the publishing toolchain reads them. Asciidoctor.js provides block source lines (`sourcemap`) and inline substitution.
+
+*Decision*: The host passes an Asciidoctor instance to `parse`. Peer dependency `@asciidoctor/core` `>=2.2 <3`, the line Antora 3.2 uses.
+
+*Consequences*: No second parser that could disagree with the renderer. Hosts with Antora reuse their Asciidoctor. In browsers the 2.x build must be loaded as a classic script.

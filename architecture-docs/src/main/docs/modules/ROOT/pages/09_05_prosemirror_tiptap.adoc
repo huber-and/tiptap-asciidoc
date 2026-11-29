@@ -1,0 +1,12 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[adr-5]]
+= 9.5 ADR-5: ProseMirror with Tiptap
+
+*Status*: accepted
+
+*Context*: Candidates were ProseMirror/Tiptap, Lexical and CKEditor 5. Tiptap 3 (MIT) is widely used, already in use in our own projects, and has the model of `@tiptap/markdown` to follow.
+
+*Decision*: Tiptap 3 extensions on top of ProseMirror; the core model functions work on plain ProseMirror JSON.
+
+*Consequences*: `parse` and `serialize` are testable without a DOM. Other ProseMirror-based editors can use the model functions too.

@@ -1,0 +1,10 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-design-decisions]]
+= 9. Architecture Decisions
+
+* xref:09_01_standalone_package.adoc[ADR-1: A standalone package, independent of Antora]
+* xref:09_02_segments_and_islands.adoc[ADR-2: Source-preserving segments and islands]
+* xref:09_03_asciidoctor_as_parser.adoc[ADR-3: Asciidoctor.js as the parser, provided by the host]
+* xref:09_04_editable_only_if_regenerable.adoc[ADR-4: Editable only if regeneration gives back the source]
+* xref:09_05_prosemirror_tiptap.adoc[ADR-5: ProseMirror with Tiptap]

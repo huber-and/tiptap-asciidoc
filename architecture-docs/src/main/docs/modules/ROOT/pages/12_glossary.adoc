@@ -1,0 +1,21 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-glossary]]
+= 12. Glossary
+
+[options="header",cols="1,3"]
+|===
+| Term | Definition
+
+| Segment
+| A block's original source: prefix, body and gap.
+
+| Island
+| A block outside the supported subset, kept verbatim and shown rendered.
+
+| Fingerprint
+| The AsciiDoc a node would generate, used to decide whether it was edited.
+
+| Round trip
+| Parse followed by serialise. Without edits it must give back the source exactly.
+|===

@@ -1,0 +1,26 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-architecture-constraints]]
+= 2. Architecture Constraints
+
+[options="header",cols="1,3"]
+|===
+| Constraint | Background
+
+| Asciidoctor.js as the only AsciiDoc parser
+| Re-implementing AsciiDoc parsing is out of scope. The library uses Asciidoctor.js `>=2.2 <3`, the
+  line Antora 3.2 uses, as a peer dependency.
+
+| Tiptap 3 / ProseMirror
+| The editor model is ProseMirror's. Tiptap provides the extension mechanism.
+
+| MIT licence
+| Like Tiptap, so that the library can be donated to or adopted by that ecosystem.
+
+| No Antora dependency
+| Antora-specific features (resource IDs, includes) are the host's concern.
+
+| Asciidoctor.js 2.x is not strict-mode safe
+| Bundlers that wrap it as a strict ES module break it. Hosts load its browser build as a classic
+  script or run it in Node.js.
+|===

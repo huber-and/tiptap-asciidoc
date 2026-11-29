@@ -1,0 +1,23 @@
+ifndef::imagesdir[:imagesdir: ../images]
+
+[[section-building-block-view]]
+= 5. Building Block View
+
+[options="header",cols="1,3"]
+|===
+| Module | Responsibility
+
+| `model.ts`
+| `parse(asciidoctor, source)`: cuts the source into segments along Asciidoctor's block structure
+  and builds ProseMirror JSON. `serialize(doc)`: copies unchanged segments, regenerates changed
+  ones. `fingerprint(node)`: what a node says in AsciiDoc terms, used to detect changes.
+
+| `inline.ts`
+| Inline AsciiDoc ↔ text with marks (bold, italic, code, link): reads Asciidoctor's converted inline
+  HTML and writes constrained or unconstrained markup as the boundaries require. Wraps regenerated
+  paragraphs to the original width.
+
+| `extension.ts`
+| `AsciidocSource`: keeps the `src` attribute (original source) on headings, paragraphs and lists
+  inside the editor. `AsciidocRaw`: the island node, shown rendered and editable as source.
+|===
