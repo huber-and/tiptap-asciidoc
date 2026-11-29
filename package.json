@@ -1,15 +1,16 @@
 {
   "name": "tiptap-asciidoc",
-  "version": "0.0.1",
-  "private": true,
-  "description": "AsciiDoc for Tiptap/ProseMirror with a source-preserving round trip (spike)",
+  "version": "0.1.0",
+  "description": "AsciiDoc for Tiptap/ProseMirror with a source-preserving round trip: unchanged blocks stay byte for byte, edits stay local",
   "license": "MIT",
   "author": "Andreas Huber",
   "type": "module",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "demo": "vite demo"
+    "demo": "vite demo",
+    "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm test && npm run build"
   },
   "peerDependencies": {
     "@asciidoctor/core": ">=2.2 <3",
@@ -28,12 +29,39 @@
     "vitest": "5.1.2"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./model": "./src/model.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./model": {
+      "types": "./dist/model.d.ts",
+      "import": "./dist/model.js"
+    }
   },
   "files": [
+    "dist",
     "src",
     "LICENSE",
     "README.md"
-  ]
+  ],
+  "keywords": [
+    "asciidoc",
+    "asciidoctor",
+    "tiptap",
+    "prosemirror",
+    "wysiwyg",
+    "editor",
+    "round-trip"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huber-and/tiptap-asciidoc.git"
+  },
+  "homepage": "https://github.com/huber-and/tiptap-asciidoc#readme",
+  "bugs": {
+    "url": "https://github.com/huber-and/tiptap-asciidoc/issues"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts"
 }

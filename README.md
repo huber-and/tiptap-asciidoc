@@ -4,7 +4,7 @@ AsciiDoc for [Tiptap](https://tiptap.dev) / ProseMirror with a **source-preservi
 open an `.adoc` file in a WYSIWYG editor, change a sentence, and only that sentence's lines change
 in the file. Everything the editor does not understand stays exactly as written.
 
-**Status:** spike (2026-11-28). Standalone on purpose, so it can be published separately or
+**Status:** early release (0.1, 2026-11-29). Standalone on purpose, so it can be published separately or
 donated (MIT, like Tiptap). It does not depend on Antora; [Antora Studio](../antora-studio) is the
 first intended user.
 
@@ -26,6 +26,10 @@ first intended user.
    lists, admonitions, and paragraphs with xrefs.
 4. On save, an unchanged node emits its original source. A changed node regenerates only its
    body, wrapped to the block's original width, and keeps its metadata and gap.
+
+```bash
+npm install tiptap-asciidoc @asciidoctor/core@2 @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/extension-table
+```
 
 ```ts
 import { parse, serialize, AsciidocExtensions } from 'tiptap-asciidoc'
