@@ -8,12 +8,13 @@ import { homedir } from 'node:os'
 import Asciidoctor from '@asciidoctor/core'
 import { getSchema } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
+import { TableKit } from '@tiptap/extension-table'
 import { Node as PMNodeClass } from '@tiptap/pm/model'
 import { parse, serialize, AsciidocExtensions } from '../src/index.ts'
 
 const asciidoctor = Asciidoctor()
 asciidoctor.LoggerManager.setLogger(asciidoctor.NullLogger.create())
-const schema = getSchema([StarterKit, ...AsciidocExtensions])
+const schema = getSchema([StarterKit, TableKit, ...AsciidocExtensions])
 const ROOTS = [
   new URL('../architecture-docs/src', import.meta.url).pathname,
   join(homedir(), 'git/huber-and/antora-studio/architecture-docs/src'),

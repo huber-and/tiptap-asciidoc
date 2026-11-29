@@ -8,7 +8,7 @@ export const AsciidocSource = Extension.create({
   addGlobalAttributes () {
     return [
       {
-        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList'],
+        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList', 'table'],
         attributes: {
           src: { default: null, rendered: false, keepOnSplit: false },
           marker: { default: null, rendered: false, keepOnSplit: false },

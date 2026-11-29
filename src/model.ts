@@ -9,6 +9,7 @@
 // Unchanged documents therefore round-trip exactly, and edits stay local in the diff.
 
 import { htmlToInline, matchForms, protectXrefs, wrap, inlineToAsciiDoc, type TextNode } from './inline.ts'
+import { parseTable, tableCells, writeTable, type TableSource } from './table.ts'
 
 export type SourceAttrs = {
   /** Original source lines before the body (block attributes, anchors, titles). */
@@ -19,6 +20,8 @@ export type SourceAttrs = {
   fingerprint: string
   /** Max line length of the original body, for wrapping regenerated paragraphs. */
   width: number
+  /** Tables: cell positions and the cells' AsciiDoc as parsed, for in-place cell edits. */
+  table?: TableSource & { before: string[][] }
 }
 
 export type PMNode = { type: string; attrs?: Record<string, any>; content?: PMNode[]; text?: string; marks?: any[] }
@@ -83,6 +86,18 @@ function segment (asciidoctor: Asciidoctor, s: { block: any; kind: string }, pre
     return raw(prefix + rest[0], rest.length > 1 ? '\n' + rest.slice(1).join('\n') : '', '')
   }
   const ctx = s.block.getContext()
+  if (ctx === 'table') {
+    const close = rest.findIndex((l, i) => i > 0 && l.trim() === '|===')
+    if (close > 0) {
+      const tBody = rest.slice(0, close + 1)
+      const parsed = parseTable(tBody, s.block, (t) => inlineOf(asciidoctor, t))
+      if (parsed) {
+        const node = withSource(parsed.node, prefix, tBody, rest.slice(close + 1))
+        node.attrs!.src.table = { ...parsed.table, before: tableCells(parsed.node, cellText) }
+        return node
+      }
+    }
+  }
   // Body = up to the first blank line (paragraphs, simple lists); must equal what Asciidoctor read.
   let end = 0
   while (end < rest.length && rest[end].trim() !== '') end++
@@ -269,9 +284,19 @@ export function fingerprint (node: PMNode): string {
       return JSON.stringify(['a', node.attrs?.kind, inline(node)])
     case 'descriptionList':
       return JSON.stringify(dlistLines(node))
+    case 'table':
+      return JSON.stringify(tableCells(node, cellText))
     default:
       return JSON.stringify(node)
   }
+}
+
+/** A table cell's text as one line of inline AsciiDoc (several paragraphs are joined). */
+function cellText (cell: PMNode): string {
+  return (cell.content ?? [])
+    .map((p) => inlineToAsciiDoc(((p.content ?? []) as TextNode[]).map(normaliseText)))
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** A description list as AsciiDoc lines: `term:: text`, one entry per line. */
@@ -321,7 +346,12 @@ export function serialize (doc: PMNode): string {
     }
     // New or edited node: regenerate the body, keep the original prefix and gap. An empty
     // paragraph has no AsciiDoc form (editors add one at the end of the document, for example).
-    const body = regenerate(node, src?.width ?? 100)
+    const body =
+      node.type === 'table'
+        ? src?.table
+          ? writeTable(src.body.split('\n'), src.table, tableCells(node, cellText), src.table.before).join('\n')
+          : writeTable(['|===', '|==='], { cells: [], shape: [], header: true }, tableCells(node, cellText), []).join('\n')
+        : regenerate(node, src?.width ?? 100)
     if (!body.trim()) {
       if (src) parts.push(src.prefix.replace(/\n$/, '') + src.gap.replace(/^\n/, ''))
       continue
