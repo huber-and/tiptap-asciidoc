@@ -92,6 +92,17 @@ function segment (asciidoctor: Asciidoctor, s: { block: any; kind: string }, pre
     const inline = inlineOf(asciidoctor, body.join('\n'))
     if (inline) return withSource({ type: 'paragraph', content: inline }, prefix, body, gap)
   }
+  if (ctx === 'admonition' && s.block.content_model === 'simple' && !s.block.getTitle()) {
+    const m = body[0]?.match(/^(NOTE|TIP|IMPORTANT|WARNING|CAUTION):\s+(.*)$/)
+    if (m && sameLines(s.block.lines, [m[2], ...body.slice(1)])) {
+      const inline = inlineOf(asciidoctor, [m[2], ...body.slice(1)].join('\n'))
+      if (inline) return withSource({ type: 'admonition', attrs: { kind: m[1] }, content: inline }, prefix, body, gap)
+    }
+  }
+  if (ctx === 'dlist' && !s.block.getTitle()) {
+    const dl = parseDlist(asciidoctor, body, s.block)
+    if (dl) return withSource(dl, prefix, body, gap)
+  }
   if ((ctx === 'ulist' || ctx === 'olist') && !s.block.getTitle()) {
     const list = parseList(asciidoctor, body, s.block)
     if (list) return withSource(list, prefix, body, gap)
@@ -164,6 +175,42 @@ function parseList (asciidoctor: Asciidoctor, body: string[], block: any): PMNod
   return toNode(root.children)
 }
 
+const DLIST_TERM = /^(\S.*?)::(?:\s+(\S.*))?$/
+
+/**
+ * A description list of `term:: text` entries, the text on the same line or indented below.
+ * Several terms per entry, nested lists, other delimiters (`:::`, `;;`) keep it an island.
+ */
+function parseDlist (asciidoctor: Asciidoctor, body: string[], block: any): PMNode | null {
+  type Entry = { term: string; desc: string[] }
+  const entries: Entry[] = []
+  for (const line of body) {
+    const m = !/^\s/.test(line) ? line.match(DLIST_TERM) : null
+    if (m && !m[1].endsWith(':') && !m[1].includes('::')) entries.push({ term: m[1], desc: m[2] ? [m[2]] : [] })
+    else if (entries.length && /^\s+\S/.test(line) && !/^\s*(\+|\*|-|\.|\d+\.)(\s|$)/.test(line)) entries[entries.length - 1].desc.push(line.trim())
+    else return null
+  }
+  const items = block.getItems()
+  if (items.length !== entries.length) return null
+  const content: PMNode[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const [terms, dd] = items[i]
+    // A term without text has Opal's nil, not null, as its description.
+    if (terms.length !== 1 || typeof dd?.getBlocks !== 'function' || dd.getBlocks().length || !entries[i].desc.length) return null
+    const term = inlineOf(asciidoctor, entries[i].term)
+    const desc = inlineOf(asciidoctor, entries[i].desc.join('\n'))
+    if (!term || !desc) return null
+    content.push({
+      type: 'descriptionItem',
+      content: [
+        { type: 'descriptionTerm', content: term },
+        { type: 'descriptionDetails', content: desc },
+      ],
+    })
+  }
+  return { type: 'descriptionList', content }
+}
+
 function sameLines (a: string[] | undefined, b: string[]): boolean {
   return !!a && a.length === b.length && a.every((l, i) => l === b[i])
 }
@@ -218,9 +265,23 @@ export function fingerprint (node: PMNode): string {
     case 'bulletList':
     case 'orderedList':
       return JSON.stringify(listLines(node, 0))
+    case 'admonition':
+      return JSON.stringify(['a', node.attrs?.kind, inline(node)])
+    case 'descriptionList':
+      return JSON.stringify(dlistLines(node))
     default:
       return JSON.stringify(node)
   }
+}
+
+/** A description list as AsciiDoc lines: `term:: text`, one entry per line. */
+function dlistLines (node: PMNode): string[] {
+  return (node.content ?? []).map((item) => {
+    const [term, desc] = item.content ?? []
+    const t = inlineToAsciiDoc(((term?.content ?? []) as TextNode[]).map(normaliseText))
+    const d = inlineToAsciiDoc(((desc?.content ?? []) as TextNode[]).map(normaliseText))
+    return `${t}:: ${d}`
+  })
 }
 
 /** A list as AsciiDoc lines; nested lists get the next marker of their kind if they have none. */
@@ -280,6 +341,10 @@ function regenerate (node: PMNode, width: number): string {
     case 'bulletList':
     case 'orderedList':
       return listLines(node, 0).join('\n')
+    case 'admonition':
+      return wrap(`${node.attrs?.kind ?? 'NOTE'}: ${inline(node)}`, width).join('\n')
+    case 'descriptionList':
+      return dlistLines(node).join('\n')
     default:
       throw new Error(`Cannot serialise node type ${node.type}`)
   }

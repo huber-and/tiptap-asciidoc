@@ -8,7 +8,7 @@ export const AsciidocSource = Extension.create({
   addGlobalAttributes () {
     return [
       {
-        types: ['heading', 'paragraph', 'bulletList', 'orderedList'],
+        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList'],
         attributes: {
           src: { default: null, rendered: false, keepOnSplit: false },
           marker: { default: null, rendered: false, keepOnSplit: false },
@@ -115,5 +115,60 @@ export const AsciidocXref = Mark.create({
   },
 })
 
+/** `NOTE: text` and its siblings: a paragraph with a kind. */
+export const AsciidocAdmonition = Node.create({
+  name: 'admonition',
+  group: 'block',
+  content: 'inline*',
+  defining: true,
+  addAttributes () {
+    return { kind: { default: 'NOTE' } }
+  },
+  parseHTML () {
+    return [{ tag: 'div[data-admonition]', getAttrs: (el) => ({ kind: (el as HTMLElement).dataset.admonition }) }]
+  },
+  renderHTML ({ HTMLAttributes }) {
+    return ['div', { class: `asciidoc-admonition ${String(HTMLAttributes.kind).toLowerCase()}`, 'data-admonition': HTMLAttributes.kind }, 0]
+  },
+})
+
+/** `term:: description` entries. */
+export const AsciidocDescriptionList = Node.create({
+  name: 'descriptionList',
+  group: 'block',
+  content: 'descriptionItem+',
+  parseHTML: () => [{ tag: 'dl' }],
+  renderHTML: () => ['dl', { class: 'asciidoc-dlist' }, 0],
+})
+export const AsciidocDescriptionItem = Node.create({
+  name: 'descriptionItem',
+  content: 'descriptionTerm descriptionDetails',
+  parseHTML: () => [{ tag: 'div[data-dlist-item]' }],
+  renderHTML: () => ['div', { 'data-dlist-item': '' }, 0],
+})
+export const AsciidocDescriptionTerm = Node.create({
+  name: 'descriptionTerm',
+  content: 'inline*',
+  defining: true,
+  parseHTML: () => [{ tag: 'dt' }],
+  renderHTML: () => ['dt', 0],
+})
+export const AsciidocDescriptionDetails = Node.create({
+  name: 'descriptionDetails',
+  content: 'inline*',
+  defining: true,
+  parseHTML: () => [{ tag: 'dd' }],
+  renderHTML: () => ['dd', 0],
+})
+
 /** All extensions needed besides a Tiptap starter kit (paragraph, heading, lists, bold, italic, code, link). */
-export const AsciidocExtensions = [AsciidocSource, AsciidocRaw, AsciidocXref]
+export const AsciidocExtensions = [
+  AsciidocSource,
+  AsciidocRaw,
+  AsciidocXref,
+  AsciidocAdmonition,
+  AsciidocDescriptionList,
+  AsciidocDescriptionItem,
+  AsciidocDescriptionTerm,
+  AsciidocDescriptionDetails,
+]
