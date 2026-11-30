@@ -4,8 +4,11 @@ AsciiDoc for [Tiptap](https://tiptap.dev) / ProseMirror with a **source-preservi
 open an `.adoc` file in a WYSIWYG editor, change a sentence, and only that sentence's lines change
 in the file. Everything the editor does not understand stays exactly as written.
 
+**[Try the live demo](https://huber-and.github.io/tiptap-asciidoc/)**: edit a real arc42 chapter and
+watch only the changed lines change in the generated AsciiDoc.
+
 **Status:** early release (0.1, 2026-11-29). Standalone on purpose, so it can be published separately or
-donated (MIT, like Tiptap). It does not depend on Antora; [Antora Studio](../antora-studio) is the
+donated (MIT, like Tiptap). It does not depend on Antora; [Antora Studio](https://github.com/huber-and/antora-studio) is the
 first intended user.
 
 ## Idea
@@ -84,4 +87,5 @@ headers.
 npm install
 npm test          # round trip against real docs where present, plus edit cases
 npm run demo      # Vite demo: Tiptap editor left, generated AsciiDoc right (changed lines marked)
+npm run demo:build  # static demo in dist-demo/, deployed to GitHub Pages by .github/workflows/pages.yml
 ```

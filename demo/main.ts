@@ -17,7 +17,8 @@ const doc = parse(asciidoctor, sample)
 const blocks = doc.content ?? []
 const editable = blocks.filter((n) => n.type !== 'asciidocRaw').length
 document.getElementById('stat')!.textContent =
-  `${blocks.length} blocks, ${editable} editable, ${blocks.length - editable} islands · round trip unchanged: ${serialize(doc) === sample}`
+  `Sample: arc42 chapter 1 of Antora Studio · ${blocks.length} blocks, ${editable} editable, ` +
+  `${blocks.length - editable} island${blocks.length - editable === 1 ? '' : 's'} · unchanged round trip byte-identical: ${serialize(doc) === sample ? 'yes' : 'no'}`
 
 const source = document.getElementById('source')!
 const original = sample.split('\n')
@@ -43,4 +44,8 @@ const editor = new Editor({
   onUpdate: ({ editor }) => show(serialize(editor.getJSON() as any)),
 })
 show(serialize(editor.getJSON() as any))
+document.getElementById('reset')!.addEventListener('click', () => {
+  editor.commands.setContent(parse(asciidoctor, sample))
+  show(serialize(editor.getJSON() as any))
+})
 ;(window as any).__demo = { editor, serialize, sample }

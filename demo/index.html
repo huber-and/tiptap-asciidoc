@@ -2,37 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tiptap-asciidoc demo</title>
+<meta name="description" content="Edit AsciiDoc in a Tiptap WYSIWYG editor and watch only the changed lines change in the source.">
 <style>
-  body { margin: 0; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #222; }
-  header { padding: 0.5rem 1rem; border-bottom: 1px solid #ddd; display: flex; gap: 1rem; align-items: center; }
-  header .stat { color: #666; font-size: 13px; }
-  main { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 45px); }
-  #editor { overflow: auto; padding: 1rem 2rem; border-right: 1px solid #ddd; }
+  :root {
+    --bg: #fff; --fg: #222; --muted: #666; --border: #ddd; --code-bg: #f6f8fa; --changed: #fff3b0;
+    --island-bg: #fafbfc; --island-border: #b8c0cc; --accent: #1565c0; --th: #f3f5f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16161a; --fg: #e6e6e3; --muted: #a0a09a; --border: #2f2f36; --code-bg: #1d1d22; --changed: #4a3f10;
+      --island-bg: #1b1d22; --island-border: #4a5160; --accent: #74a8f0; --th: #23262d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  header { padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: baseline; }
+  header h1 { font-size: 1rem; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; flex: 1 1 24rem; }
+  header nav { display: flex; gap: 0.9rem; font-size: 13px; align-items: baseline; }
+  header button { font: inherit; font-size: 13px; padding: 0.1rem 0.6rem; border: 1px solid var(--border); border-radius: 4px; background: var(--code-bg); color: var(--fg); cursor: pointer; }
+  .stat { color: var(--muted); font-size: 12px; width: 100%; }
+  main { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 5.2rem); }
+  .pane-title { position: sticky; top: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: inherit; padding: 0.4rem 0; z-index: 1; }
+  #editor-pane { overflow: auto; padding: 0 2rem 2rem; border-right: 1px solid var(--border); background: var(--bg); }
   #editor .ProseMirror { outline: none; max-width: 48rem; }
-  #source { overflow: auto; margin: 0; padding: 1rem; font: 12px/1.5 ui-monospace, Menlo, monospace; background: #f6f8fa; }
-  #source .changed { background: #fff3b0; display: block; }
-  .asciidoc-raw { border: 1px dashed #b8c0cc; border-radius: 4px; margin: 0.75rem 0; padding: 0.25rem 0.75rem 0.5rem; background: #fafbfc; }
-  .asciidoc-raw-label { font-size: 11px; color: #8a94a3; text-transform: uppercase; letter-spacing: 0.04em; }
-  .asciidoc-raw textarea { width: 100%; font: 12px/1.5 ui-monospace, Menlo, monospace; }
-  .asciidoc-raw table { border-collapse: collapse; } .asciidoc-raw td, .asciidoc-raw th { border: 1px solid #ddd; padding: 0.2rem 0.4rem; }
-  .asciidoc-xref { color: #1565c0; text-decoration: underline dotted; }
+  #source-pane { overflow: auto; background: var(--code-bg); padding: 0 1rem 2rem; }
+  #source { margin: 0; font: 12px/1.5 ui-monospace, Menlo, monospace; }
+  #source .changed { background: var(--changed); display: block; }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; height: auto; }
+    #editor-pane { border-right: 0; border-bottom: 1px solid var(--border); padding: 0 1rem 1rem; }
+    #source-pane { max-height: 60vh; }
+  }
+  .asciidoc-raw { border: 1px dashed var(--island-border); border-radius: 4px; margin: 0.75rem 0; padding: 0.25rem 0.75rem 0.5rem; background: var(--island-bg); overflow-x: auto; }
+  .asciidoc-raw-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .asciidoc-raw textarea { width: 100%; font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--bg); color: var(--fg); }
+  .asciidoc-raw table { border-collapse: collapse; } .asciidoc-raw td, .asciidoc-raw th { border: 1px solid var(--border); padding: 0.2rem 0.4rem; }
+  .asciidoc-xref { color: var(--accent); text-decoration: underline dotted; }
   .ProseMirror table { border-collapse: collapse; width: 100%; margin: 0.75rem 0; }
-  .ProseMirror td, .ProseMirror th { border: 1px solid #ccd; padding: 0.3rem 0.5rem; vertical-align: top; }
-  .ProseMirror th { background: #f3f5f8; }
+  .ProseMirror td, .ProseMirror th { border: 1px solid var(--border); padding: 0.3rem 0.5rem; vertical-align: top; }
+  .ProseMirror th { background: var(--th); }
   .ProseMirror td p, .ProseMirror th p { margin: 0; }
+  .ProseMirror code { background: var(--code-bg); padding: 0 0.2em; border-radius: 3px; }
   .asciidoc-admonition { border-left: 4px solid #217ee7; padding: 0.25rem 0.75rem; margin: 0.75rem 0; }
   .asciidoc-admonition::before { content: attr(data-admonition); font-size: 11px; font-weight: 600; color: #217ee7; display: block; }
   .asciidoc-admonition.warning, .asciidoc-admonition.caution { border-color: #f70; }
   .asciidoc-admonition.tip { border-color: #41af46; }
   .asciidoc-dlist dt { font-weight: 600; } .asciidoc-dlist dd { margin: 0 0 0.5rem 1.25rem; }
-  .ProseMirror-selectednode.asciidoc-raw { outline: 2px solid #1565c0; }
+  .ProseMirror-selectednode.asciidoc-raw { outline: 2px solid var(--accent); }
 </style>
 </head>
 <body>
-<header><strong>tiptap-asciidoc</strong> <span class="stat" id="stat"></span></header>
-<main><div id="editor"></div><pre id="source"></pre></main>
-<script src="/asciidoctor.js"></script>
+<header>
+  <h1>tiptap-asciidoc</h1>
+  <p>Edit the page in the editor like any rich text. The generated AsciiDoc is updated on every
+     keystroke; only the lines you changed are highlighted. Dashed boxes are blocks the editor does
+     not model: they stay byte for byte, double-click one to edit its source.</p>
+  <nav>
+    <button id="reset" type="button">Reset</button>
+    <a href="https://github.com/huber-and/tiptap-asciidoc">GitHub</a>
+    <a href="https://www.npmjs.com/package/tiptap-asciidoc">npm</a>
+  </nav>
+  <span class="stat" id="stat"></span>
+</header>
+<main>
+  <section id="editor-pane"><div class="pane-title">Editor</div><div id="editor"></div></section>
+  <section id="source-pane"><div class="pane-title">Generated AsciiDoc</div><pre id="source"></pre></section>
+</main>
+<script src="./asciidoctor.js"></script>
 <script type="module" src="./main.ts"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "demo": "vite demo",
+    "demo:build": "vite build demo",
     "build": "tsc -p tsconfig.build.json",
     "prepublishOnly": "npm test && npm run build"
   },
