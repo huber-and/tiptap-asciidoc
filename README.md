@@ -78,8 +78,7 @@ headers.
 
 1. Keep the original line breaks of an edited paragraph where possible (minimal diff).
 2. Compound blocks (example, sidebar, delimited admonitions) with editable content.
-3. Package build and API docs, then publishing. The arc42 documentation is in
-   [`architecture-docs/`](architecture-docs/) (`npm install && npm run build` there).
+3. API docs.
 
 ## Run
 

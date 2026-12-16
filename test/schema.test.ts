@@ -16,7 +16,7 @@ const asciidoctor = Asciidoctor()
 asciidoctor.LoggerManager.setLogger(asciidoctor.NullLogger.create())
 const schema = getSchema([StarterKit, TableKit, ...AsciidocExtensions])
 const ROOTS = [
-  new URL('../architecture-docs/src', import.meta.url).pathname,
+  new URL('../demo', import.meta.url).pathname,
   join(homedir(), 'git/huber-and/antora-studio/architecture-docs/src'),
   ...(process.env.ROUNDTRIP_DIRS?.split(':').filter(Boolean) ?? []),
 ].filter(existsSync)
