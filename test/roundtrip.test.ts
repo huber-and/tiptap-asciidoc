@@ -85,10 +85,28 @@ describe('edits stay local', () => {
     const para = doc.content!.find((n) => n.type === 'paragraph')!
     para.content = para.content!.map((t: PMNode) => (t.text?.startsWith('First') ? { ...t, text: t.text.replace('First', 'Opening') } : t))
     const out = serialize(doc)
-    // Regenerated and re-wrapped to the paragraph's original width; everything else verbatim.
-    expect(out).toBe(src.replace('First paragraph with *bold* and\na second line.', 'Opening paragraph with *bold* and a\nsecond line.'))
+    // Only the changed line changes: the paragraph keeps its line breaks; everything else verbatim.
+    expect(out).toBe(src.replace('First paragraph with *bold* and', 'Opening paragraph with *bold* and'))
     expect(out).toContain('// a comment that must survive')
     expect(out).toContain('ifdef::show[]\nConditional text.\nendif::[]')
+  })
+
+  it('an edit keeps the line breaks of a wrapped paragraph; only a line that grows too long is wrapped', () => {
+    const para = [
+      'Antora Studio opens a playbook and shows the navigation tree.',
+      'It renders every page live, without a site build,',
+      'and lets the author edit the source.',
+    ].join('\n')
+    const doc = parse(asciidoctor, para + '\n')
+    const p = doc.content![0]
+    const edit = (from: string, to: string) => {
+      p.content = [{ type: 'text', text: para.replace(/\n/g, ' ').replace(from, to) }]
+      return serialize(doc)
+    }
+    expect(edit('live,', 'live and fast,')).toBe(para.replace('live,', 'live and fast,') + '\n')
+    expect(edit('the source.', 'the AsciiDoc source of pages, partials and navigation files in place.'))
+      .toBe(para.split('\n').slice(0, 2).join('\n') + '\nand lets the author edit the AsciiDoc source of pages,\npartials and navigation files in place.\n')
+    expect(edit('shows the navigation tree. It', 'shows the tree. It')).toBe(para.replace('the navigation tree.', 'the tree.') + '\n')
   })
 
   it('changing a list item regenerates only the list', () => {

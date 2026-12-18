@@ -8,7 +8,7 @@ export const AsciidocSource = Extension.create({
   addGlobalAttributes () {
     return [
       {
-        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList', 'table'],
+        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList', 'table', 'asciidocBlock'],
         attributes: {
           src: { default: null, rendered: false, keepOnSplit: false },
           marker: { default: null, rendered: false, keepOnSplit: false },
@@ -132,6 +132,30 @@ export const AsciidocAdmonition = Node.create({
   },
 })
 
+/**
+ * A delimited compound block (example `====`, sidebar `****`, quote `____`, open `--`, or an
+ * admonition such as `[NOTE]` with `====`). Its content is editable; the delimiters and metadata
+ * lines stay as written.
+ */
+export const AsciidocBlock = Node.create({
+  name: 'asciidocBlock',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+  isolating: true,
+  addAttributes () {
+    return { kind: { default: 'example' }, title: { default: null } }
+  },
+  parseHTML () {
+    return [{ tag: 'div[data-asciidoc-block]', getAttrs: (el) => ({ kind: (el as HTMLElement).dataset.asciidocBlock, title: (el as HTMLElement).dataset.title ?? null }) }]
+  },
+  renderHTML ({ HTMLAttributes }) {
+    const kind = String(HTMLAttributes.kind)
+    const label = HTMLAttributes.title ? `${kind} · ${HTMLAttributes.title}` : kind
+    return ['div', { class: `asciidoc-block ${kind.toLowerCase()}`, 'data-asciidoc-block': kind, 'data-title': HTMLAttributes.title ?? undefined, 'data-label': label }, 0]
+  },
+})
+
 /** `term:: description` entries. */
 export const AsciidocDescriptionList = Node.create({
   name: 'descriptionList',
@@ -171,4 +195,5 @@ export const AsciidocExtensions = [
   AsciidocDescriptionItem,
   AsciidocDescriptionTerm,
   AsciidocDescriptionDetails,
+  AsciidocBlock,
 ]

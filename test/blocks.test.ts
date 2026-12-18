@@ -20,7 +20,7 @@ describe('admonition paragraphs', () => {
   it('an edit keeps the kind and changes only that block', () => {
     const doc = load(src)
     doc.content[1].attrs.kind = 'TIP'
-    expect(serialize(doc)).toBe('Intro.\n\nTIP: Keep *this* short and clear.\n\nOutro.\n')
+    expect(serialize(doc)).toBe('Intro.\n\nTIP: Keep *this* short\nand clear.\n\nOutro.\n')
   })
 })
 

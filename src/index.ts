@@ -8,6 +8,7 @@ export {
   AsciidocDescriptionItem,
   AsciidocDescriptionTerm,
   AsciidocDescriptionDetails,
+  AsciidocBlock,
   AsciidocExtensions,
   type RawRenderer,
 } from './extension.ts'

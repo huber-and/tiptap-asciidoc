@@ -7,7 +7,7 @@ in the file. Everything the editor does not understand stays exactly as written.
 **[Try the live demo](https://huber-and.github.io/tiptap-asciidoc/)**: edit a real arc42 chapter and
 watch only the changed lines change in the generated AsciiDoc.
 
-**Status:** early release (0.1, 2026-11-29). Standalone on purpose, so it can be published separately or
+**Status:** early release (0.2, 2026-12-18). Standalone on purpose, so it can be published separately or
 donated (MIT, like Tiptap). It does not depend on Antora; [Antora Studio](https://github.com/huber-and/antora-studio) is the
 first intended user.
 
@@ -19,16 +19,19 @@ first intended user.
    blank lines, comments, attribute entries and preprocessor directives.
 2. Segments in the supported subset become editable ProseMirror nodes: section titles, paragraphs,
    lists (nested, numbered, wrapped items), admonition paragraphs (`NOTE:` …), description lists
-   (`term:: text`) and simple tables, with bold, italic, monospace, URL links and cross-references
+   (`term:: text`), simple tables and compound blocks (example `====`, sidebar `****`, quote `____`,
+   open `--`, `[NOTE]` with `====`), whose content is cut into segments the same way, with bold, italic, monospace, URL links and cross-references
    (`xref:`, `<<…>>`, with or without text) inline. The written form of each mark (`*x*` or
    `**x**`) is kept. A changed table cell is replaced in place; layout and other cells stay. A block only becomes
    editable if regenerating it gives back its exact source, so an edit never rewrites markup
    elsewhere in the block.
 3. Everything else is an **island** (`asciidocRaw`): kept verbatim, shown rendered, editable as
-   source on double click. This covers the document header, tables, delimited blocks, complex
-   lists, admonitions, and paragraphs with xrefs.
+   source on double click. This covers the document header, complex tables, listings and other
+   verbatim blocks, conditional blocks, and lists with attached blocks.
 4. On save, an unchanged node emits its original source. A changed node regenerates only its
-   body, wrapped to the block's original width, and keeps its metadata and gap.
+   body and keeps its metadata and gap. An edited paragraph keeps its line breaks: only the lines
+   with changed words change, and only a line that grows past the block's width is wrapped again.
+   A compound block keeps its delimiters and metadata; only the edited child changes.
 
 ```bash
 npm install tiptap-asciidoc @asciidoctor/core@2 @tiptap/core @tiptap/pm @tiptap/starter-kit @tiptap/extension-table
@@ -49,14 +52,14 @@ const out = serialize(editor.getJSON())          // === source until the author 
 | Same files through Tiptap's real schema (StarterKit, TableKit + these extensions) | **byte-identical, all files** |
 | Editable blocks in those files | 5 418 of 6 100 (**89 %**), the rest are islands |
 | Change one table cell | only that cell's text changes, in its original line |
-| Bold on two words in a paragraph (demo, real page) | only that paragraph's lines change |
+| Bold on two words in a paragraph (demo, real page) | only the lines with those words change |
 | Edit a list item / an xref's text / insert a paragraph | only the list / that reference / the new lines change |
 
 Coverage grew from 48 % (first spike) to 60 % (inline subs without typographic replacements), 62 %
 (nested and numbered lists), 67 % (cross-references), 81 % (keeping `**x**` where `*x*` would
-also be valid), 82 % (admonition paragraphs, description lists) and 89 % (simple tables). The
-largest remaining islands are conditional blocks (`ifdef`), compound blocks, listings and document
-headers.
+also be valid), 82 % (admonition paragraphs, description lists) and 89 % (simple tables). Compound
+blocks (0.2) are now editable inside. The largest remaining islands are conditional blocks
+(`ifdef`), listings and document headers.
 
 ## Findings
 
@@ -76,8 +79,9 @@ headers.
 
 ## Next steps
 
-1. Keep the original line breaks of an edited paragraph where possible (minimal diff).
-2. Compound blocks (example, sidebar, delimited admonitions) with editable content.
+1. List items with wrapped continuation lines keep their line breaks (lists are regenerated one
+   line per item today).
+2. Tables with cell specifiers, and lists with attached blocks.
 3. API docs.
 
 ## Run

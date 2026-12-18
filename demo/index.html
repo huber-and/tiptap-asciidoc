@@ -52,6 +52,11 @@
   .asciidoc-admonition.warning, .asciidoc-admonition.caution { border-color: #f70; }
   .asciidoc-admonition.tip { border-color: #41af46; }
   .asciidoc-dlist dt { font-weight: 600; } .asciidoc-dlist dd { margin: 0 0 0.5rem 1.25rem; }
+  .asciidoc-block { border: 1px solid var(--border); border-radius: 4px; padding: 0.25rem 0.75rem; margin: 0.75rem 0; }
+  .asciidoc-block::before { content: attr(data-label); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; display: block; }
+  .asciidoc-block.sidebar { background: var(--island-bg); }
+  .asciidoc-block.quote { border-width: 0 0 0 4px; font-style: italic; }
+  .asciidoc-block.note, .asciidoc-block.tip, .asciidoc-block.important, .asciidoc-block.warning, .asciidoc-block.caution { border-width: 0 0 0 4px; border-color: #217ee7; }
   .ProseMirror-selectednode.asciidoc-raw { outline: 2px solid var(--accent); }
 </style>
 </head>
