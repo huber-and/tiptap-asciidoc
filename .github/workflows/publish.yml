@@ -1,0 +1,66 @@
+# Publishes the package to npm when a tag v* is pushed, with trusted publishing (OIDC): no npm token
+# in the repository, provenance is attached automatically. Run it by hand on a tag ref
+# (Actions -> Publish -> Run workflow -> tag) to publish a tag that was pushed before this file existed.
+#
+# The version is staged (npm stage publish) and goes live only once a maintainer approves it with 2FA:
+#   npm stage list tiptap-asciidoc && npm stage approve <stage-id>
+# or on npmjs.com under "Staged Packages".
+#
+# Requires once, on npmjs.com -> tiptap-asciidoc -> Settings -> Trusted publishing:
+# GitHub Actions, user huber-and, repository tiptap-asciidoc, workflow publish.yml, no environment.
+# See https://docs.npmjs.com/trusted-publishers and https://docs.npmjs.com/staged-publishing
+
+name: Publish
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          # No cache in release builds.
+          package-manager-cache: false
+      # npm stage publish needs npm 11.15.0 or later.
+      - run: npm install -g npm@11
+      - name: Check that the tag matches the package version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run typecheck
+      # Real documents for the round trip tests.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: huber-and/antora-studio
+          sparse-checkout: architecture-docs/src
+          path: corpus
+      - run: npm test
+        env:
+          ROUNDTRIP_DIRS: ${{ github.workspace }}/corpus
+      - run: npm run build
+      # prepublishOnly runs the tests and the build once more, if npm runs it for staging.
+      - run: npm stage publish
+        env:
+          ROUNDTRIP_DIRS: ${{ github.workspace }}/corpus
