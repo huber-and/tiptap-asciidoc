@@ -1,6 +1,6 @@
 {
   "name": "tiptap-asciidoc",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "AsciiDoc for Tiptap/ProseMirror with a source-preserving round trip: unchanged blocks stay byte for byte, edits stay local",
   "license": "MIT",
   "author": "Andreas Huber",
