@@ -7,7 +7,7 @@ in the file. Everything the editor does not understand stays exactly as written.
 **[Try the live demo](https://huber-and.github.io/tiptap-asciidoc/)**: edit a real arc42 chapter and
 watch only the changed lines change in the generated AsciiDoc.
 
-**Status:** early release (0.2, 2026-12-18). Standalone on purpose, so it can be published separately or
+**Status:** early release (0.3, 2026-12-22). Standalone on purpose, so it can be published separately or
 donated (MIT, like Tiptap). It does not depend on Antora; [Antora Studio](https://github.com/huber-and/antora-studio) is the
 first intended user.
 
