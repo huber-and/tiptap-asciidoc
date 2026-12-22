@@ -7,12 +7,14 @@
  * @author Andreas Huber
  */
 
-// Inline AsciiDoc <-> ProseMirror text with marks, for the supported subset: strong, emphasis,
-// monospace, links. Parsing goes through Asciidoctor's own inline conversion (so the reading is
-// Asciidoctor's), then a tiny HTML reader that accepts only the tags this subset produces.
+// Inline AsciiDoc <-> ProseMirror inline nodes, for the supported subset: strong, emphasis,
+// monospace, links, hard line breaks. Parsing goes through Asciidoctor's own inline conversion (so
+// the reading is Asciidoctor's), then a tiny HTML reader that accepts only the tags this subset
+// produces. Other markup in the text (images, footnotes, passthroughs, anchors, ...) becomes an
+// inline atom that keeps its source, so the text around it stays editable.
 
 export type Mark =
-  | { type: 'bold' | 'italic' | 'code'; attrs?: { unconstrained?: boolean } }
+  | { type: 'bold' | 'italic' | 'code'; attrs?: { unconstrained?: boolean; literal?: boolean } }
   | { type: 'link'; attrs: { href: string } }
   | { type: 'xref'; attrs: { target: string; form: 'macro' | 'angle' | 'macro-auto' | 'angle-auto' } }
 
@@ -28,10 +30,97 @@ export function protectXrefs (text: string): string {
   const ph = (t: string, form: string, label: string) => `${XREF_ORIGIN}${encodeURIComponent(JSON.stringify({ t, form }))}[${label}]`
   return text
     .replace(/xref:([^\s\[]+)\[([^\]]*)\]/g, (_, t, label) => (label ? ph(t, 'macro', label) : ph(t, 'macro-auto', t)))
-    .replace(/<<([^>,\s]+),\s*([^>]+)>>/g, (_, t, label) => ph(t, 'angle', label))
-    .replace(/<<([^>,\s]+)>>/g, (_, t) => ph(t, 'angle-auto', t))
+    .replace(/<<([^<>,\n]+),\s*([^>]+)>>/g, (_, t, label) => ph(t, 'angle', label))
+    .replace(/<<([^<>,\n]+)>>/g, (_, t) => ph(t, 'angle-auto', t))
 }
 export type TextNode = { type: 'text'; text: string; marks?: Mark[] }
+export type InlineNode =
+  | TextNode
+  | { type: 'asciidocInline'; attrs: { source: string }; marks?: Mark[] }
+  | { type: 'hardBreak'; marks?: Mark[] }
+
+/** A hard line break is written as ` +` at the end of a line. */
+const BREAK = ' +\n'
+
+/** Any inline node as the AsciiDoc text it stands for; atoms are never escaped or reformatted. */
+function asText (n: InlineNode): TextNode {
+  const text = n.type === 'text' ? n.text : n.type === 'hardBreak' ? BREAK : n.attrs.source
+  return { type: 'text', text, marks: n.marks }
+}
+
+/** Joins the lines of a text to one line; only hard line breaks keep their newline. */
+export function joinLines (text: string): string {
+  return text.trim().split(/ \+[ \t]*\n\s*/).map((part) => part.replace(/\s*\n\s*/g, ' ')).join(BREAK)
+}
+
+const BRACKETS = String.raw`\[(?:\\\]|[^\]])*\]`
+
+/**
+ * Markup outside the subset, in the order Asciidoctor gives it precedence. A monospace span comes
+ * last: it is matched only to be skipped, so nothing inside it is taken for markup.
+ */
+const FRAGMENT = new RegExp(
+  [
+    String.raw`(?<break> \+[ \t]*\n\s*)`,
+    String.raw`\+\+\+[\s\S]+?\+\+\+|\+\+[\s\S]+?\+\+`,
+    String.raw`(?<![\w`+'`'+String.raw`\\])`+'`'+String.raw`\+(?<literal>\S|\S[^`+'`'+String.raw`]*?\S)\+`+'`'+String.raw`(?![\w`+'`'+String.raw`])`,
+    String.raw`(?<![\w\\])(?:pass|image|icon|kbd|btn|menu|footnote|footnoteref|stem|latexmath|asciimath|anchor|indexterm2?|link|mailto):(?!:)[^\s\[]*${BRACKETS}`,
+    // Links with a window or role, or without text: the subset has no place for these.
+    String.raw`(?<![\w\\])https?:\/\/[^\s\[\]<>]+\[(?:(?:\\\]|[^\]])*(?:\^|(?:window|role|opts)=(?:\\\]|[^\]])*))?\]`,
+    String.raw`(?<![\w.%+\/\\:-])[\w.%+-]+@[\w-]+(?:\.[\w-]+)+`,
+    String.raw`\[\[[^\[\]]+\]\]|\(\(\(?[^()]+\)?\)\)`,
+    // Typographic quotes, then spans with a role.
+    '"`[^`]+`"|\'`[^`]+`\'',
+    String.raw`\[[^\[\]\s]+\](?<q>##?|\*\*?|__?|`+'``?'+String.raw`)(?=\S)[\s\S]*?\S\k<q>`,
+    String.raw`##[\s\S]+?##|(?<![\w&;:}#\\])#(?:[^\s#]|[^\s#][^#]*[^\s#])#(?![\w#])`,
+    String.raw`(?<!\\)\^[^\s^]+\^|(?<!\\)~[^\s~]+~`,
+    String.raw`(?<![\w\\`+'`'+String.raw`+])\+(?:[^\s+]|[^\s+][^+]*[^\s+])\+(?![\w+])`,
+    '(?<code>`[^`]+`)',
+  ].join('|'),
+  'g'
+)
+
+/** Private-use characters stand for the atoms while Asciidoctor converts the text around them. */
+const ATOM = /[\uE000-\uF8FF]/
+
+/**
+ * Inline source -> nodes, or null if the subset (with atoms) cannot represent it. `convert` is
+ * Asciidoctor's inline conversion. Accepted only if regenerating gives back the source, and, with
+ * atoms, only if Asciidoctor reads the text around them the same way with and without them.
+ */
+export function parseInline (text: string, convert: (s: string) => string): InlineNode[] | null {
+  const source = joinLines(text)
+  const hasBreak = source.includes('\n')
+  const html = convert(protectXrefs(text))
+  if (!hasBreak) {
+    const nodes = htmlToInline(html)
+    if (nodes?.length && matchForms(nodes, source)) return nodes
+  }
+  if (ATOM.test(text)) return null
+  const atoms: { node: InlineNode; html: string }[] = []
+  const reduced = text.replace(FRAGMENT, (m, ...args) => {
+    const groups = args[args.length - 1] as Record<string, string | undefined>
+    if (groups.code || atoms.length > 6000) return m
+    const node: InlineNode = groups.break
+      ? { type: 'hardBreak' }
+      : groups.literal
+        ? { type: 'text', text: joinLines(groups.literal), marks: [{ type: 'code', attrs: { literal: true } }] }
+        : { type: 'asciidocInline', attrs: { source: joinLines(m) } }
+    atoms.push({ node, html: groups.break ? m : convert(protectXrefs(m)) })
+    return String.fromCharCode(0xe000 + atoms.length - 1)
+  })
+  if (!atoms.length) return null
+  const reducedHtml = convert(protectXrefs(reduced))
+  const at = (c: string) => atoms[c.charCodeAt(0) - 0xe000]
+  if (plain(reducedHtml.replace(new RegExp(ATOM, 'g'), (c) => at(c)?.html ?? c)) !== plain(html)) return null
+  const nodes = htmlToInline(reducedHtml, (c) => at(c).node)
+  return nodes?.length && matchForms(nodes, source) ? nodes : null
+}
+
+/** Footnotes are numbered through the document, so their numbers differ between two conversions. */
+function plain (html: string): string {
+  return html.replace(/<sup class="footnote[\s\S]*?<\/sup>/g, '<sup></sup>')
+}
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
@@ -42,21 +131,49 @@ function decode (s: string): string {
   })
 }
 
-/** Converted inline HTML -> text nodes, or null if it contains anything outside the subset. */
-export function htmlToInline (html: string): TextNode[] | null {
-  const out: TextNode[] = []
+/**
+ * Converted inline HTML -> nodes, or null if it contains anything outside the subset. `atom` gives
+ * the node for a placeholder character.
+ */
+export function htmlToInline (html: string, atom?: (placeholder: string) => InlineNode): InlineNode[] | null {
+  const out: InlineNode[] = []
   const stack: Mark[] = []
   const re = /<(\/?)([a-z]+)([^>]*)>|([^<]+)/gi
   let m: RegExpExecArray | null
+  // A link that Asciidoctor finds in monospace text (`http://...`) is no link the author wrote.
+  let ignored = 0
+  const push = (text: string) => {
+    const code = stack.find((x) => x.type === 'code')
+    const others = stack.filter((x) => x !== code)
+    // Editors do not combine monospace with other marks (Tiptap's `code` excludes all).
+    if (code && others.length) out.push({ type: 'asciidocInline', attrs: { source: `\`${text}\`` }, marks: others })
+    else out.push(stack.length ? { type: 'text', text, marks: [...stack] } : { type: 'text', text })
+  }
   while ((m = re.exec(html))) {
     if (m[4] != null) {
-      const text = decode(m[4].replace(/\n/g, ' '))
-      if (text) out.push(stack.length ? { type: 'text', text, marks: [...stack] } : { type: 'text', text })
+      for (const part of decode(m[4].replace(/\n/g, ' ')).split(atom ? /([\uE000-\uF8FF])/ : /(?!)/)) {
+        if (!part) continue
+        if (!atom || !ATOM.test(part)) {
+          push(part)
+          continue
+        }
+        const node = atom(part)
+        if (stack.some((x) => x.type === 'code')) return null
+        if (!stack.length) out.push({ ...node })
+        else if (node.type === 'text') out.push({ type: 'asciidocInline', attrs: { source: `\`+${node.text}+\`` }, marks: [...stack] })
+        else out.push({ ...node, marks: [...stack] })
+      }
       continue
     }
     const [, close, tag, attrs] = m
     const type = tag === 'strong' ? 'bold' : tag === 'em' ? 'italic' : tag === 'code' ? 'code' : tag === 'a' ? 'link' : null
     if (!type) return null
+    const inCode = stack.some((x) => x.type === 'code')
+    if (type === 'link' && inCode && (close ? ignored : /class="bare"/.test(attrs))) {
+      ignored += close ? -1 : 1
+      continue
+    }
+    if (!close && inCode) return null
     if (close) {
       const open = stack.pop()?.type
       if (open !== type && !(type === 'link' && open === 'xref')) return null
@@ -82,11 +199,11 @@ export function htmlToInline (html: string): TextNode[] | null {
   return stack.length ? null : merge(out)
 }
 
-function merge (nodes: TextNode[]): TextNode[] {
-  const out: TextNode[] = []
+function merge (nodes: InlineNode[]): InlineNode[] {
+  const out: InlineNode[] = []
   for (const n of nodes) {
     const last = out[out.length - 1]
-    if (last && JSON.stringify(last.marks ?? []) === JSON.stringify(n.marks ?? [])) last.text += n.text
+    if (last?.type === 'text' && n.type === 'text' && JSON.stringify(last.marks ?? []) === JSON.stringify(n.marks ?? [])) last.text += n.text
     else out.push({ ...n })
   }
   return out
@@ -94,8 +211,12 @@ function merge (nodes: TextNode[]): TextNode[] {
 
 const WORD = /[\p{L}\p{N}_]/u
 
-/** Text nodes -> inline AsciiDoc on one line. Constrained markup where the boundaries allow it. */
-export function inlineToAsciiDoc (nodes: TextNode[]): string {
+/**
+ * Inline nodes -> inline AsciiDoc on one line (a hard break adds a line). Constrained markup where
+ * the boundaries allow it.
+ */
+export function inlineToAsciiDoc (inline: InlineNode[]): string {
+  const nodes = inline.map(asText)
   let out = ''
   // Group runs by link first (links wrap formatted text), then apply formatting marks.
   for (let i = 0; i < nodes.length; ) {
@@ -130,21 +251,40 @@ export function inlineToAsciiDoc (nodes: TextNode[]): string {
   return out
 }
 
+const DELIMITER = { bold: '*', italic: '_', code: '`' } as const
+type Format = keyof typeof DELIMITER
+
+/**
+ * Text with formatting marks. The mark that spans the most nodes is the outer one, so that
+ * `*a _b_ c*` is written as one strong span; with equal spans strong is outside emphasis.
+ */
 function formatted (nodes: TextNode[], before: string, after = ''): string {
   let out = ''
-  nodes.forEach((n, idx) => {
-    let s = escapeText(n.text)
-    const prev = (before + out).slice(-1)
-    const next = idx + 1 < nodes.length ? nodes[idx + 1].text[0] ?? '' : after
-    const constrained = !WORD.test(prev) && !WORD.test(next) && !/^\s|\s$/.test(n.text)
-    for (const mark of n.marks ?? []) {
-      const d = mark.type === 'bold' ? '*' : mark.type === 'italic' ? '_' : mark.type === 'code' ? '`' : ''
-      // The author's form wins where it is valid: `**x**` stays unconstrained even where `*x*` would do.
-      const double = !constrained || (mark as any).attrs?.unconstrained
-      if (d) s = double ? `${d}${d}${s}${d}${d}` : `${d}${s}${d}`
+  for (let i = 0; i < nodes.length; ) {
+    let outer: Format | null = null
+    let end = i + 1
+    for (const type of ['bold', 'italic', 'code'] as const) {
+      let j = i
+      while (j < nodes.length && nodes[j].marks?.some((m) => m.type === type)) j++
+      if (j > i && (!outer || j > end)) [outer, end] = [type, j]
     }
-    out += s
-  })
+    if (!outer) {
+      out += nodes[i++].text
+      continue
+    }
+    const run = nodes.slice(i, end)
+    const own = run.map((n) => n.marks!.find((m) => m.type === outer)! as Extract<Mark, { type: Format }>)
+    const d = DELIMITER[outer]
+    const inner = formatted(run.map((n) => ({ ...n, marks: n.marks!.filter((m) => m.type !== outer) })), d, d)
+    // `+text+` in monospace: nothing in the text is read as markup.
+    const s = own.some((m) => m.attrs?.literal) ? `+${inner}+` : inner
+    const prev = (before + out).slice(-1)
+    const next = nodes[end]?.text[0] ?? after
+    const constrained = !WORD.test(prev) && !WORD.test(next) && !/^\s|\s$/.test(s)
+    // The author's form wins where it is valid: `**x**` stays unconstrained even where `*x*` would do.
+    out += !constrained || own.some((m) => m.attrs?.unconstrained) ? `${d}${d}${s}${d}${d}` : `${d}${s}${d}`
+    i = end
+  }
   return out
 }
 
@@ -152,7 +292,7 @@ function formatted (nodes: TextNode[], before: string, after = ''): string {
  * Marks formatting written in unconstrained form (`**x**`) where the constrained one would also be
  * valid, so regenerating gives back the source. Returns false if the source still is not matched.
  */
-export function matchForms (nodes: TextNode[], source: string): boolean {
+export function matchForms (nodes: InlineNode[], source: string): boolean {
   const firstDiff = () => {
     const out = inlineToAsciiDoc(nodes)
     let i = 0
@@ -164,9 +304,12 @@ export function matchForms (nodes: TextNode[], source: string): boolean {
     for (const m of n.marks ?? []) {
       if (best === Infinity) return true
       if (m.type !== 'bold' && m.type !== 'italic' && m.type !== 'code') continue
-      ;(m as any).attrs = { unconstrained: true }
+      const attrs = (m as any).attrs
+      if (attrs?.unconstrained) continue
+      ;(m as any).attrs = { ...attrs, unconstrained: true }
       const d = firstDiff()
       if (d > best) best = d
+      else if (attrs) (m as any).attrs = attrs
       else delete (m as any).attrs
     }
   }
@@ -183,21 +326,35 @@ function macroText (s: string): string {
   return s.replace(/]/g, '\\]').replace(/\\+$/, (b) => '&#92;'.repeat(b.length))
 }
 
-/** Characters that would start markup in plain text are not escaped in the subset; see `canRoundTrip`. */
-function escapeText (s: string): string {
-  return s
+/**
+ * Words of a regenerated text. A word that ends a line because of a hard break carries the newline.
+ */
+export function words (text: string): string[] {
+  return text.replace(/ \+\n/g, ' +\n ').split(' ').filter(Boolean)
 }
 
 /** Wraps a one-line paragraph to a width, keeping words whole. */
 export function wrap (text: string, width: number): string[] {
   const lines: string[] = []
-  let current = ''
-  for (const word of text.split(' ').filter(Boolean)) {
-    if (current && current.length + 1 + word.length > width) {
-      lines.push(current)
-      current = word
-    } else current = current ? `${current} ${word}` : word
+  let current: string[] = []
+  const flush = () => {
+    if (current.length) lines.push(current.join(' '))
+    current = []
   }
-  if (current) lines.push(current)
+  for (const word of words(text)) {
+    if (word === '+\n') {
+      current.push('+')
+      flush()
+      continue
+    }
+    if (current.length && current.join(' ').length + 1 + word.length > width) {
+      // A plus sign at the end of a line would become a hard break: it moves to the next line.
+      const plus = current.length > 1 && current[current.length - 1] === '+' ? [current.pop()!] : []
+      flush()
+      current = plus
+    }
+    current.push(word)
+  }
+  flush()
   return lines
 }

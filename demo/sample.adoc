@@ -128,3 +128,47 @@ remove.
 | Antora upgrades are a dependency bump, not a re-implementation. The Antora-facing code stays
   small and isolated.
 |===
+
+== More Markup to Try
+
+This section is not part of the chapter. It shows what else can be edited: click
+image:save.svg[Save,width=16] in a sentence, a footnote.footnote:[Double-click it to edit its source.]
+stays where it is, and `+*.adoc+` is plain monospace text. +
+A hard line break is kept, too.
+
+.An image with a title
+image::round-trip.svg[AsciiDoc to the editor and back,width=420]
+
+Lists hold more than text:
+
+. Install the package:
++
+[source,bash]
+----
+npm install tiptap-asciidoc
+----
+. Parse a page, edit it
+  and write it back.
+* Only the changed item changes.
+
+Description lists work the same way:
+
+Island:: A block the editor does not model.
+Atom::
+The same inside a line of text.
+
+[cols="1,1,2a",options="header"]
+|===
+| Markup | Editable | Notes
+
+2+^| Merged cells | keep their specifier
+| `a\|` cells | as source |
+* block content
+* in one cell
+|===
+
+'''
+
+ifdef::backend-html5[]
+Conditional blocks stay islands.
+endif::[]

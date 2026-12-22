@@ -11,6 +11,7 @@ export { parse, serialize, fingerprint, type PMNode, type SourceAttrs } from './
 export {
   AsciidocSource,
   AsciidocRaw,
+  AsciidocInline,
   AsciidocXref,
   AsciidocAdmonition,
   AsciidocDescriptionList,
@@ -18,6 +19,8 @@ export {
   AsciidocDescriptionTerm,
   AsciidocDescriptionDetails,
   AsciidocBlock,
+  AsciidocImage,
+  AsciidocPageBreak,
   AsciidocExtensions,
   type RawRenderer,
 } from './extension.ts'

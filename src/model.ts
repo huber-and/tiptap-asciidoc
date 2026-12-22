@@ -17,8 +17,10 @@
 // not change emits its original source byte for byte; a changed one regenerates only its body.
 // Unchanged documents therefore round-trip exactly, and edits stay local in the diff.
 
-import { htmlToInline, matchForms, protectXrefs, wrap, inlineToAsciiDoc, type TextNode } from './inline.ts'
-import { parseTable, tableCells, writeTable, type TableSource } from './table.ts'
+import { parseInline, wrap, words, inlineToAsciiDoc, type InlineNode } from './inline.ts'
+import { blockFingerprint, growDelimiter, parseBlock, textPrefix, writeBlock } from './blocks.ts'
+import { escapeCell, escapeSource, parseTable, tableCells, tableFingerprint, writeTable, TABLE_DELIMITER, type TableSource } from './table.ts'
+import { detached, leadOf, listText, markItems, readList, type ListWriter } from './lists.ts'
 
 export type SourceAttrs = {
   /** Original source lines before the body (block attributes, anchors, titles). */
@@ -34,6 +36,8 @@ export type SourceAttrs = {
   /** Compound blocks: the opening and closing delimiter lines, kept verbatim. */
   open?: string
   close?: string
+  /** Children of list items: the separator lines before the block (`+`, blank lines, comments). */
+  lead?: string
 }
 
 export type PMNode = { type: string; attrs?: Record<string, any>; content?: PMNode[]; text?: string; marks?: any[] }
@@ -41,7 +45,6 @@ export type PMNode = { type: string; attrs?: Record<string, any>; content?: PMNo
 type Asciidoctor = { load (src: string, opts: Record<string, unknown>): any }
 
 const META_LINE = /^(\[.*\]|\.[^.\s].*)\s*$/
-const LIST_ITEM = /^(\*|-|\.)\s+(\S.*)$/
 
 export function parse (asciidoctor: Asciidoctor, source: string): PMNode {
   const lines = source.split('\n')
@@ -150,14 +153,16 @@ function segment (asciidoctor: Asciidoctor, s: { block: any; kind: string }, pre
   const ctx = s.block.getContext()
   const box = compound(asciidoctor, s.block, prefix, rest, lines, at)
   if (box) return box
+  const own = parseBlock(s.block, prefix, rest)
+  if (own) return withSource(own.node, prefix, rest.slice(0, own.length), rest.slice(own.length))
   if (ctx === 'table') {
-    const close = rest.findIndex((l, i) => i > 0 && l.trim() === '|===')
+    const close = TABLE_DELIMITER.test(rest[0].trimEnd()) ? rest.findIndex((l, i) => i > 0 && l.trimEnd() === rest[0].trimEnd()) : -1
     if (close > 0) {
       const tBody = rest.slice(0, close + 1)
-      const parsed = parseTable(tBody, s.block, (t) => inlineOf(asciidoctor, t))
+      const parsed = parseTable(tBody, s.block, (t) => inlineOf(asciidoctor, t), prefix)
       if (parsed) {
         const node = withSource(parsed.node, prefix, tBody, rest.slice(close + 1))
-        node.attrs!.src.table = { ...parsed.table, before: tableCells(parsed.node, cellText) }
+        node.attrs!.src.table = { ...parsed.table, before: tableCells(parsed.node, cellText).map((row) => row.map((c) => c.text)) }
         return node
       }
     }
@@ -178,13 +183,9 @@ function segment (asciidoctor: Asciidoctor, s: { block: any; kind: string }, pre
       if (inline) return withSource({ type: 'admonition', attrs: { kind: m[1] }, content: inline }, prefix, body, gap)
     }
   }
-  if (ctx === 'dlist' && !s.block.getTitle()) {
-    const dl = parseDlist(asciidoctor, body, s.block)
-    if (dl) return withSource(dl, prefix, body, gap)
-  }
-  if ((ctx === 'ulist' || ctx === 'olist') && !s.block.getTitle()) {
-    const list = parseList(asciidoctor, body, s.block)
-    if (list) return withSource(list, prefix, body, gap)
+  if (ctx === 'dlist' || ctx === 'ulist' || ctx === 'olist') {
+    const list = parseList(asciidoctor, s.block, lines, at, at + rest.length)
+    if (list) return withSource(list.node, prefix, rest.slice(0, list.end - at), rest.slice(list.end - at))
   }
   // An island keeps the whole block (delimited blocks and tables contain blank lines); only the
   // trailing blank lines become its gap.
@@ -193,101 +194,17 @@ function segment (asciidoctor: Asciidoctor, s: { block: any; kind: string }, pre
   return raw(prefix + rest.slice(0, last).join('\n'), last < rest.length ? '\n' + rest.slice(last).join('\n') : '', '')
 }
 
-const ITEM = /^(\*{1,5}|-|\.{1,5}|\d+\.)\s+(\S.*)$/
-
-/**
- * A list whose items are text only: one line per item or wrapped continuation lines, nesting by
- * marker (Asciidoctor's rule: a marker seen before closes back to its level, a new one nests).
- * Anything else (list continuation `+`, attached blocks, attribute lines) keeps the list an island.
- */
-function parseList (asciidoctor: Asciidoctor, body: string[], block: any): PMNode | null {
-  type Item = { marker: string; text: string; children: Item[] }
-  const root: Item = { marker: '', text: '', children: [] }
-  const stack: Item[] = [root]
-  const markers: string[] = []
-  let current: Item | null = null
-  for (const line of body) {
-    const m = line.match(ITEM)
-    if (m) {
-      const marker = /^\d+\.$/.test(m[1]) ? 'N.' : m[1]
-      const level = markers.indexOf(marker)
-      if (level >= 0) {
-        markers.length = level + 1
-        stack.length = level + 1
-      } else {
-        if (current && markers.length) stack.push(current)
-        else if (markers.length) return null
-        markers.push(marker)
-      }
-      current = { marker, text: m[2], children: [] }
-      stack[stack.length - 1].children.push(current)
-    } else if (current && line.trim() && !/^(\+|\[|\/\/|-{4,}|\.{4,}|={4,}|\*{4,}|\|===)/.test(line.trim())) {
-      current.text += ' ' + line.trim()
-    } else return null
-  }
-  const count = (items: Item[]): number => items.reduce((n, it) => n + 1 + count(it.children), 0)
-  const countAst = (b: any): number =>
-    b.getItems().reduce((n: number, it: any) => {
-      const nested = it.getBlocks().filter((x: any) => ['ulist', 'olist'].includes(x.getContext()))
-      if (it.getBlocks().length !== nested.length) return NaN
-      return n + 1 + nested.reduce((k: number, x: any) => k + countAst(x), 0)
-    }, 0)
-  if (count(root.children) !== countAst(block)) return null
-  const toNode = (items: Item[]): PMNode | null => {
-    const marker = items[0].marker
-    const ordered = marker.startsWith('.') || marker === 'N.'
-    const content: PMNode[] = []
-    for (const it of items) {
-      if (it.marker !== marker) return null
-      const inline = inlineOf(asciidoctor, it.text)
-      if (!inline) return null
-      const li: PMNode = { type: 'listItem', content: [{ type: 'paragraph', content: inline }] }
-      if (it.children.length) {
-        const nested = toNode(it.children)
-        if (!nested) return null
-        li.content!.push(nested)
-      }
-      content.push(li)
-    }
-    return { type: ordered ? 'orderedList' : 'bulletList', attrs: { marker }, content }
-  }
-  return toNode(root.children)
-}
-
-const DLIST_TERM = /^(\S.*?)::(?:\s+(\S.*))?$/
-
-/**
- * A description list of `term:: text` entries, the text on the same line or indented below.
- * Several terms per entry, nested lists, other delimiters (`:::`, `;;`) keep it an island.
- */
-function parseDlist (asciidoctor: Asciidoctor, body: string[], block: any): PMNode | null {
-  type Entry = { term: string; desc: string[] }
-  const entries: Entry[] = []
-  for (const line of body) {
-    const m = !/^\s/.test(line) ? line.match(DLIST_TERM) : null
-    if (m && !m[1].endsWith(':') && !m[1].includes('::')) entries.push({ term: m[1], desc: m[2] ? [m[2]] : [] })
-    else if (entries.length && /^\s+\S/.test(line) && !/^\s*(\+|\*|-|\.|\d+\.)(\s|$)/.test(line)) entries[entries.length - 1].desc.push(line.trim())
-    else return null
-  }
-  const items = block.getItems()
-  if (items.length !== entries.length) return null
-  const content: PMNode[] = []
-  for (let i = 0; i < entries.length; i++) {
-    const [terms, dd] = items[i]
-    // A term without text has Opal's nil, not null, as its description.
-    if (terms.length !== 1 || typeof dd?.getBlocks !== 'function' || dd.getBlocks().length || !entries[i].desc.length) return null
-    const term = inlineOf(asciidoctor, entries[i].term)
-    const desc = inlineOf(asciidoctor, entries[i].desc.join('\n'))
-    if (!term || !desc) return null
-    content.push({
-      type: 'descriptionItem',
-      content: [
-        { type: 'descriptionTerm', content: term },
-        { type: 'descriptionDetails', content: desc },
-      ],
-    })
-  }
-  return { type: 'descriptionList', content }
+/** A list in the supported subset, or null. Accepted only if writing it gives back its exact source. */
+function parseList (asciidoctor: Asciidoctor, block: any, lines: string[], from: number, to: number): { node: PMNode; end: number } | null {
+  const list = readList({
+    inlineOf: (text) => inlineOf(asciidoctor, text),
+    segment: (b, prefix, body, at) => segment(asciidoctor, { block: b, kind: 'block' }, prefix, body, lines, at),
+  }, block, lines, from, to)
+  if (!list) return null
+  // The line after the list must not be one that Asciidoctor could have read as part of it.
+  if (list.end < to && !/^(\s*|\+\s*|\/\/([^/].*)?)$/.test(lines[list.end])) return null
+  markItems(listWriter, list.node)
+  return listText(listWriter, list.node) === lines.slice(from, list.end).join('\n') ? list : null
 }
 
 function sameLines (a: string[] | undefined, b: string[]): boolean {
@@ -298,14 +215,11 @@ function sameLines (a: string[] | undefined, b: string[]): boolean {
  * Inline content in the subset, or null. Accepted only if regenerating it gives back the source
  * (whitespace-normalised), so an edit elsewhere in the paragraph never rewrites this markup.
  */
-function inlineOf (asciidoctor: Asciidoctor, text: string): TextNode[] | null {
+function inlineOf (asciidoctor: Asciidoctor, text: string): InlineNode[] | null {
   // Inline substitutions only (no block parsing: "1. Introduction" is a title, not a list), and
   // without typographic replacements or attribute references, which are not marks: they stay text,
   // so `'`, `--` and `{name}` survive regeneration unchanged.
-  const html = inlineDoc(asciidoctor).$apply_subs(protectXrefs(text), ['specialcharacters', 'quotes', 'macros'])
-  const nodes = htmlToInline(html)
-  if (!nodes || !nodes.length) return null
-  return matchForms(nodes, text.replace(/\s*\n\s*/g, ' ').trim()) ? nodes : null
+  return parseInline(text, (s) => String(inlineDoc(asciidoctor).$apply_subs(s, ['specialcharacters', 'quotes', 'macros'])))
 }
 
 const inlineDocs = new WeakMap<object, any>()
@@ -335,7 +249,7 @@ function raw (sourceText: string, gap: string, _unused: string): PMNode {
  * default attributes it adds to marks (Tiptap adds target/rel to links, for example).
  */
 export function fingerprint (node: PMNode): string {
-  const inline = (n?: PMNode) => inlineToAsciiDoc(((n?.content ?? []) as TextNode[]).map(normaliseText))
+  const inline = (n?: PMNode) => inlineToAsciiDoc(((n?.content ?? []) as InlineNode[]).map(normaliseText))
   switch (node.type) {
     case 'heading':
       return JSON.stringify(['h', node.attrs?.level, inline(node)])
@@ -343,55 +257,46 @@ export function fingerprint (node: PMNode): string {
       return JSON.stringify(['p', inline(node)])
     case 'bulletList':
     case 'orderedList':
-      return JSON.stringify(listLines(node, 0))
+    case 'descriptionList':
+      return listText(listWriter, node)
     case 'admonition':
       return JSON.stringify(['a', node.attrs?.kind, inline(node)])
-    case 'descriptionList':
-      return JSON.stringify(dlistLines(node))
     case 'table':
-      return JSON.stringify(tableCells(node, cellText))
+      return JSON.stringify(tableFingerprint(tableCells(node, cellText)))
     default:
-      return JSON.stringify(node)
+      return blockFingerprint(node) ?? JSON.stringify(node)
   }
 }
 
-/** A table cell's text as one line of inline AsciiDoc (several paragraphs are joined). */
-function cellText (cell: PMNode): string {
-  return (cell.content ?? [])
-    .map((p) => inlineToAsciiDoc(((p.content ?? []) as TextNode[]).map(normaliseText)))
+/**
+ * A table cell's content as AsciiDoc with escaped separators. Paragraphs become one line of inline
+ * AsciiDoc (several are joined); a protected cell is its source; anything else is written as
+ * blocks, which need an AsciiDoc cell (`a|`).
+ */
+function cellText (cell: PMNode): { text: string; raw: boolean; blocks: boolean } {
+  const content = cell.content ?? []
+  const inline = (p: PMNode) => escapeCell(inlineToAsciiDoc(((p.content ?? []) as InlineNode[]).map(normaliseText)))
+  if (content.every((n) => n.type === 'paragraph')) return { text: content.map(inline).filter(Boolean).join(' '), raw: false, blocks: false }
+  const text = content
+    .map((n) => (n.type === 'asciidocRaw' ? escapeSource(n.attrs?.source ?? '') : n.type === 'paragraph' ? inline(n) : escapeCell(serializeNodes([n], true).trimEnd())))
     .filter(Boolean)
-    .join(' ')
+    .join('\n\n')
+  return { text, raw: true, blocks: !(content.length === 1 && cell.attrs?.cell?.raw) }
 }
 
-/** A description list as AsciiDoc lines: `term:: text`, one entry per line. */
-function dlistLines (node: PMNode): string[] {
-  return (node.content ?? []).map((item) => {
-    const [term, desc] = item.content ?? []
-    const t = inlineToAsciiDoc(((term?.content ?? []) as TextNode[]).map(normaliseText))
-    const d = inlineToAsciiDoc(((desc?.content ?? []) as TextNode[]).map(normaliseText))
-    return `${t}:: ${d}`
-  })
+const listWriter: ListWriter = {
+  inline: (n) => inlineToAsciiDoc(((n?.content ?? []) as InlineNode[]).map(normaliseText)),
+  block: (n) => serializeNodes([n], true),
+  rewrap: (original, text, width) => rewrap(original, text, width),
 }
 
-/** A list as AsciiDoc lines; nested lists get the next marker of their kind if they have none. */
-function listLines (node: PMNode, depth: number): string[] {
-  const ordered = node.type === 'orderedList'
-  const marker: string = node.attrs?.marker ?? (ordered ? '.'.repeat(depth + 1) : '*'.repeat(depth + 1))
-  const lines: string[] = []
-  ;(node.content ?? []).forEach((li, i) => {
-    const [para, ...rest] = li.content ?? []
-    const text = inlineToAsciiDoc(((para?.content ?? []) as TextNode[]).map(normaliseText))
-    lines.push(`${marker === 'N.' ? `${i + 1}.` : marker} ${text}`)
-    for (const child of rest) if (child.type === 'bulletList' || child.type === 'orderedList') lines.push(...listLines(child, depth + 1))
-  })
-  return lines
-}
-
-function normaliseText (t: any): TextNode {
+function normaliseText (t: any): InlineNode {
   const marks = (t.marks ?? []).map((m: any) =>
     m.type === 'link' ? { type: 'link', attrs: { href: m.attrs?.href } }
       : m.type === 'xref' ? { type: 'xref', attrs: { target: m.attrs?.target, form: m.attrs?.form } }
-        : m.attrs?.unconstrained ? { type: m.type, attrs: { unconstrained: true } } : { type: m.type })
+        : { type: m.type, attrs: { ...(m.attrs?.unconstrained && { unconstrained: true }), ...(m.attrs?.literal && { literal: true }) } })
+  if (t.type === 'hardBreak') return { type: 'hardBreak', marks }
+  if (t.type === 'asciidocInline') return { type: 'asciidocInline', attrs: { source: String(t.attrs?.source ?? '') }, marks }
   return marks.length ? { type: 'text', text: t.text ?? '', marks } : { type: 'text', text: t.text ?? '' }
 }
 
@@ -409,15 +314,25 @@ function serializeNodes (nodes: PMNode[], inner = false): string {
   const lead = () => (parts.length && !/(^|\n)$/.test(parts[parts.length - 1]) ? '\n' : '')
   const trail = (i: number) => (inner && i === nodes.length - 1 ? '' : '\n')
   for (const [i, node] of nodes.entries()) {
+    if (leadOf(node) !== null) {
+      // Moved out of a list item: its source has no blank lines around it.
+      const text = serializeNodes([detached(node)], true)
+      if (text) parts.push(lead() + text + trail(i))
+      continue
+    }
     if (node.type === 'asciidocBlock') {
       // The wrapper is never regenerated: delimiters and metadata as written, the content by the
-      // same rules as the document. An empty compound block keeps an empty line.
+      // same rules as the document. An empty compound block keeps an empty line. The delimiters
+      // only get longer if a line of edited content would close the block (`--` has no longer form).
       const src: SourceAttrs | undefined = node.attrs?.src
       const kind = String(node.attrs?.kind ?? 'example')
-      const open = src?.open ?? OPEN[kind] ?? '===='
       const prefix = src?.prefix ?? (OPEN[kind] ? '' : `[${kind}]\n`)
-      const content = serializeNodes(node.content ?? [], true)
-      parts.push(`${src ? '' : lead()}${prefix}${open}\n${content ? content + '\n' : ''}${src?.close ?? open}${src ? src.gap : trail(i)}`)
+      let content = serializeNodes(node.content ?? [], true)
+      const written = src?.open ?? OPEN[kind] ?? '===='
+      // Open blocks cannot nest. A `--` line in here can only be one that a changed list needed.
+      if (written === '--') content = content.replace(/^--$/gm, '======')
+      const open = written === '--' ? written : growDelimiter(written, content.split('\n'))
+      parts.push(`${src ? '' : lead()}${prefix}${open}\n${content ? content + '\n' : ''}${open === written ? src?.close ?? open : open}${src ? src.gap : trail(i)}`)
       continue
     }
     if (node.type === 'asciidocRaw') {
@@ -429,40 +344,49 @@ function serializeNodes (nodes: PMNode[], inner = false): string {
       parts.push(src.prefix + src.body + src.gap)
       continue
     }
+    const own = writeBlock(node, src)
+    if (own !== null) {
+      if (own) parts.push(src ? own + src.gap : lead() + own + trail(i))
+      continue
+    }
     // New or edited node: regenerate the body, keep the original prefix and gap. An empty
     // paragraph has no AsciiDoc form (editors add one at the end of the document, for example).
-    const body =
-      node.type === 'table'
-        ? src?.table
-          ? writeTable(src.body.split('\n'), src.table, tableCells(node, cellText), src.table.before).join('\n')
-          : writeTable(['|===', '|==='], { cells: [], shape: [], header: true }, tableCells(node, cellText), []).join('\n')
-        : regenerate(node, src)
+    let prefix = src ? textPrefix(src) : ''
+    let body: string
+    if (node.type === 'table') {
+      const cells = tableCells(node, cellText)
+      const written = src?.table
+        ? writeTable(prefix, src.body.split('\n'), src.table, cells, src.table.before)
+        : writeTable('', ['|===', '|==='], { cells: [], shape: [], header: true, styles: [], cols: null, tail: [] }, cells, [])
+      prefix = written.prefix
+      body = written.body
+    } else body = regenerate(node, src)
     if (!body.trim()) {
       if (src) parts.push(src.prefix.replace(/\n$/, '') + src.gap.replace(/^\n/, ''))
       continue
     }
-    parts.push(src ? src.prefix + body + src.gap : lead() + body + trail(i))
+    parts.push(src ? prefix + body + src.gap : lead() + body + trail(i))
   }
   return parts.join('\n')
 }
 
 function regenerate (node: PMNode, src?: SourceAttrs): string {
-  const inline = (n: PMNode) => inlineToAsciiDoc(((n.content ?? []) as TextNode[]).map(normaliseText))
+  const inline = (n: PMNode) => inlineToAsciiDoc(((n.content ?? []) as InlineNode[]).map(normaliseText))
   const width = src?.width ?? 100
   switch (node.type) {
     case 'heading':
-      return `${'='.repeat((node.attrs?.level ?? 1) + 1)} ${inline(node)}`
+      // A title is one line: it has no hard breaks.
+      return `${'='.repeat((node.attrs?.level ?? 1) + 1)} ${inline(node).replace(/ \+\n/g, ' ')}`
     case 'paragraph':
       return src ? rewrap(src.body, inline(node), width).join('\n') : wrap(inline(node), width).join('\n')
     case 'bulletList':
     case 'orderedList':
-      return listLines(node, 0).join('\n')
+    case 'descriptionList':
+      return listText(listWriter, node)
     case 'admonition': {
       const text = `${node.attrs?.kind ?? 'NOTE'}: ${inline(node)}`
       return src ? rewrap(src.body, text, width).join('\n') : wrap(text, width).join('\n')
     }
-    case 'descriptionList':
-      return dlistLines(node).join('\n')
     default:
       throw new Error(`Cannot serialise node type ${node.type}`)
   }
@@ -483,7 +407,10 @@ export function rewrap (original: string, text: string, width: number): string[]
     k += line.length
     if (line.length) breakAfter.add(k - 1)
   }
-  const newWords = text.split(' ').filter(Boolean)
+  // The end of the text is no line break: words added there continue the last line.
+  breakAfter.delete(k - 1)
+  const forced = new Set<number>()
+  const newWords = words(text).map((w, j) => (w === '+\n' ? (forced.add(j), '+') : w))
   // LCS table, words of one paragraph: small enough for O(n·m).
   const n = oldWords.length
   const m = newWords.length
@@ -506,11 +433,13 @@ export function rewrap (original: string, text: string, width: number): string[]
   let current: string[] = []
   newWords.forEach((w, j) => {
     current.push(w)
-    if (breaks.has(j) && j < m - 1) {
+    // Only a hard break may leave a plus sign at the end of a line.
+    if (forced.has(j) || (breaks.has(j) && w !== '+' && j < m - 1)) {
       lines.push(current.join(' '))
       current = []
     }
   })
   if (current.length) lines.push(current.join(' '))
-  return lines.flatMap((l) => (l.length > width ? wrap(l, width) : [l]))
+  // A line that is too long keeps its own hard break when it is wrapped.
+  return lines.flatMap((l) => (l.length > width ? wrap(/ \+$/.test(l) ? l + '\n' : l, width) : [l]))
 }

@@ -59,12 +59,21 @@
   .asciidoc-admonition::before { content: attr(data-admonition); font-size: 11px; font-weight: 600; color: #217ee7; display: block; }
   .asciidoc-admonition.warning, .asciidoc-admonition.caution { border-color: #f70; }
   .asciidoc-admonition.tip { border-color: #41af46; }
-  .asciidoc-dlist dt { font-weight: 600; } .asciidoc-dlist dd { margin: 0 0 0.5rem 1.25rem; }
+  .asciidoc-dlist dt { font-weight: 600; } .asciidoc-dlist dd { margin: 0 0 0.5rem 1.25rem; } .asciidoc-dlist dd > p { margin: 0; }
   .asciidoc-block { border: 1px solid var(--border); border-radius: 4px; padding: 0.25rem 0.75rem; margin: 0.75rem 0; }
   .asciidoc-block::before { content: attr(data-label); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; display: block; }
   .asciidoc-block.sidebar { background: var(--island-bg); }
   .asciidoc-block.quote { border-width: 0 0 0 4px; font-style: italic; }
   .asciidoc-block.note, .asciidoc-block.tip, .asciidoc-block.important, .asciidoc-block.warning, .asciidoc-block.caution { border-width: 0 0 0 4px; border-color: #217ee7; }
+  .ProseMirror pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px; padding: 0.5rem 0.75rem; font: 12px/1.5 ui-monospace, Menlo, monospace; overflow-x: auto; }
+  .ProseMirror pre code { padding: 0; }
+  .asciidoc-inline { background: var(--island-bg); border: 1px dashed var(--island-border); border-radius: 3px; padding: 0 0.25em; font-size: 0.9em; }
+  .asciidoc-inline img { vertical-align: middle; }
+  .asciidoc-inline-source { font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--bg); color: var(--fg); }
+  .ProseMirror-selectednode.asciidoc-inline { outline: 2px solid var(--accent); }
+  .asciidoc-image { margin: 0.75rem 0; } .asciidoc-image img { max-width: 100%; }
+  .asciidoc-image figcaption, .asciidoc-image form { font-size: 12px; color: var(--muted); } .asciidoc-image label { margin-right: 0.75rem; }
+  .asciidoc-page-break { border-top: 1px dashed var(--border); margin: 1rem 0; }
   .ProseMirror-selectednode.asciidoc-raw { outline: 2px solid var(--accent); }
 </style>
 </head>
@@ -72,8 +81,8 @@
 <header>
   <h1>tiptap-asciidoc</h1>
   <p>Edit the page in the editor like any rich text. The generated AsciiDoc is updated on every
-     keystroke; only the lines you changed are highlighted. Dashed boxes are blocks the editor does
-     not model: they stay byte for byte, double-click one to edit its source.</p>
+     keystroke; only the lines you changed are highlighted. Dashed boxes are markup the editor
+     does not model: it stays byte for byte, double-click it to edit its source.</p>
   <nav>
     <button id="reset" type="button">Reset</button>
     <a href="https://github.com/huber-and/tiptap-asciidoc">GitHub</a>

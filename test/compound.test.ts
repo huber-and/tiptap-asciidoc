@@ -67,7 +67,7 @@ describe('compound blocks', () => {
     expect(doc.content.map((n: any) => n.type)).toEqual(['paragraph', 'asciidocBlock', 'asciidocBlock', 'asciidocBlock', 'asciidocBlock', 'paragraph'])
     expect(doc.content.slice(1, 5).map((n: any) => n.attrs.kind)).toEqual(['example', 'NOTE', 'sidebar', 'open'])
     expect(doc.content[1].attrs.title).toBe('A title')
-    expect(doc.content[1].content.map((n: any) => n.type)).toEqual(['paragraph', 'bulletList', 'asciidocRaw'])
+    expect(doc.content[1].content.map((n: any) => n.type)).toEqual(['paragraph', 'bulletList', 'codeBlock'])
     expect(doc.content[3].content[1].type).toBe('asciidocBlock')
     expect(serialize(doc)).toBe(src)
   })
@@ -85,8 +85,8 @@ describe('compound blocks', () => {
     expect(serialize(doc)).toContain('--\nOpen block.\n\nMore.\n--')
   })
 
-  it('a listing or an unmatched delimiter stays an island', () => {
-    expect(load('----\n====\n----\n').content[0].type).toBe('asciidocRaw')
+  it('a delimiter inside a listing opens no block; an unmatched one stays an island', () => {
+    expect(load('----\n====\n----\n').content[0].type).toBe('codeBlock')
     expect(load('====\n').content[0].type).toBe('asciidocRaw')
   })
 })

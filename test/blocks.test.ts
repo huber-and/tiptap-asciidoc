@@ -40,10 +40,10 @@ describe('description lists', () => {
     expect(doc.content[0].type).toBe('descriptionList')
     expect(serialize(doc)).toBe(src)
   })
-  it('an edited entry regenerates the list in one-line form', () => {
+  it('an edited entry changes only its own lines', () => {
     const doc = load(src)
-    doc.content[0].content[0].content[1].content = [{ type: 'text', text: 'Knows Antora and the file system.' }]
-    expect(serialize(doc)).toBe('Main process:: Knows Antora and the file system.\nRenderer:: Knows the UI and nothing else.\n\nAfter.\n')
+    doc.content[0].content[0].content[1].content[0].content = [{ type: 'text', text: 'Knows Antora and the file system.' }]
+    expect(serialize(doc)).toBe(src.replace('Knows Antora.', 'Knows Antora and the file system.'))
   })
   it('several terms per entry stay an island', () => {
     expect(load('A::\nB:: shared text\n')['content'][0].type).toBe('asciidocRaw')

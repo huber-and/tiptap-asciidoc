@@ -17,16 +17,36 @@ export const AsciidocSource = Extension.create({
   addGlobalAttributes () {
     return [
       {
-        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList', 'table', 'asciidocBlock'],
+        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList', 'table', 'asciidocBlock', 'codeBlock', 'horizontalRule', 'asciidocImage', 'asciidocPageBreak'],
         attributes: {
           src: { default: null, rendered: false, keepOnSplit: false },
           marker: { default: null, rendered: false, keepOnSplit: false },
         },
       },
       {
+        // A cell's specifier, style and comments: on the cell, so that they move with it.
+        types: ['tableCell', 'tableHeader'],
+        attributes: { cell: { default: null, rendered: false } },
+      },
+      {
+        // List items keep the source of their own lines, so that an edit stays inside the item.
+        types: ['listItem', 'descriptionItem'],
+        attributes: { src: { default: null, rendered: false, keepOnSplit: false } },
+      },
+      {
+        // The separator lines before an island in a list item (other blocks have it in `src`).
+        types: ['asciidocRaw'],
+        attributes: { lead: { default: null, rendered: false, keepOnSplit: false } },
+      },
+      {
         // `**x**` written where `*x*` would do: kept so that untouched markup is not rewritten.
         types: ['bold', 'italic', 'code'],
         attributes: { unconstrained: { default: null, rendered: false } },
+      },
+      {
+        // Monospace written as `+text+` in backticks.
+        types: ['code'],
+        attributes: { literal: { default: null, rendered: false } },
       },
     ]
   },
@@ -99,6 +119,93 @@ export const AsciidocRaw = Node.create<{ render: RawRenderer }>({
           return true
         },
         stopEvent: (e) => e.target instanceof HTMLTextAreaElement,
+        ignoreMutation: () => true,
+      }
+    }
+  },
+})
+
+/**
+ * Inline markup the editor does not model (images, footnotes, passthroughs, anchors, keyboard
+ * macros, ...). It keeps its source verbatim and moves with the text. `render` returns the HTML to
+ * show, or an empty string to show the source. A double click edits the source.
+ */
+export const AsciidocInline = Node.create<{ render: RawRenderer }>({
+  name: 'asciidocInline',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+
+  addOptions () {
+    return { render: () => '' }
+  },
+
+  addAttributes () {
+    return {
+      source: {
+        default: '',
+        parseHTML: (el) => el.getAttribute('data-asciidoc-inline') ?? '',
+        renderHTML: ({ source }) => ({ 'data-asciidoc-inline': source }),
+      },
+    }
+  },
+
+  parseHTML () {
+    return [{ tag: 'span[data-asciidoc-inline]' }]
+  },
+
+  renderHTML ({ node, HTMLAttributes }) {
+    return ['span', mergeAttributes(HTMLAttributes, { class: 'asciidoc-inline' }), node.attrs.source]
+  },
+
+  renderText ({ node }) {
+    return node.attrs.source
+  },
+
+  addNodeView () {
+    return ({ node, getPos, editor }) => {
+      const dom = document.createElement('span')
+      dom.className = 'asciidoc-inline'
+      dom.contentEditable = 'false'
+      let current = node
+      const show = () => {
+        dom.title = current.attrs.source
+        const html = this.options.render(current.attrs.source)
+        if (html) dom.innerHTML = html
+        else dom.textContent = current.attrs.source
+      }
+      show()
+      dom.addEventListener('dblclick', () => {
+        if (!editor.isEditable || dom.querySelector('input.asciidoc-inline-source')) return
+        const input = document.createElement('input')
+        input.className = 'asciidoc-inline-source'
+        input.value = current.attrs.source
+        input.size = Math.max(8, input.value.length)
+        dom.replaceChildren(input)
+        input.focus()
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') input.value = current.attrs.source
+          if (e.key === 'Enter' || e.key === 'Escape') input.blur()
+        })
+        input.addEventListener('blur', () => {
+          const pos = typeof getPos === 'function' ? getPos() : undefined
+          const source = input.value.trim()
+          if (pos == null || source === current.attrs.source) return show()
+          const { tr } = editor.state
+          // Marks around the atom (bold, link) stay; an emptied source removes it.
+          editor.view.dispatch(source ? tr.setNodeMarkup(pos, undefined, { source }, current.marks) : tr.delete(pos, pos + current.nodeSize))
+        })
+      })
+      return {
+        dom,
+        update (updated) {
+          if (updated.type.name !== 'asciidocInline') return false
+          current = updated
+          show()
+          return true
+        },
+        stopEvent: (e) => e.target instanceof HTMLInputElement,
         ignoreMutation: () => true,
       }
     }
@@ -188,16 +295,143 @@ export const AsciidocDescriptionTerm = Node.create({
 })
 export const AsciidocDescriptionDetails = Node.create({
   name: 'descriptionDetails',
-  content: 'inline*',
+  content: 'paragraph block*',
   defining: true,
   parseHTML: () => [{ tag: 'dd' }],
   renderHTML: () => ['dd', 0],
+})
+
+/**
+ * A block image (`image::target[alt,width]`) with its `.Title`. `resolveSrc` maps the target as
+ * written (it may contain `{attribute}` references) to a URL the page can load. A double click
+ * edits alt text and width.
+ */
+export const AsciidocImage = Node.create<{ resolveSrc: (target: string) => string }>({
+  name: 'asciidocImage',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+
+  addOptions () {
+    return { resolveSrc: (target: string) => target }
+  },
+
+  addAttributes () {
+    return { target: { default: '' }, alt: { default: '' }, width: { default: null }, title: { default: null } }
+  },
+
+  parseHTML () {
+    return [{
+      tag: 'figure[data-asciidoc-image]',
+      getAttrs: (el) => {
+        const { asciidocImage, alt, width, title } = (el as HTMLElement).dataset
+        return { target: asciidocImage, alt: alt ?? '', width: width ?? null, title: title ?? null }
+      },
+    }]
+  },
+
+  renderHTML ({ HTMLAttributes: { target, alt, width, title } }) {
+    const img = ['img', { src: this.options.resolveSrc(target), alt, width: width ?? undefined }] as const
+    const attrs = { class: 'asciidoc-image', 'data-asciidoc-image': target, 'data-alt': alt, 'data-width': width ?? undefined, 'data-title': title ?? undefined }
+    return title ? ['figure', attrs, img, ['figcaption', title]] : ['figure', attrs, img]
+  },
+
+  addNodeView () {
+    return ({ node, getPos, editor }) => {
+      const dom = document.createElement('figure')
+      dom.className = 'asciidoc-image'
+      dom.contentEditable = 'false'
+      let current = node
+      let form: HTMLFormElement | null = null
+      const show = () => {
+        form = null
+        const { target, alt, width, title } = current.attrs
+        const img = document.createElement('img')
+        img.src = this.options.resolveSrc(target)
+        img.alt = alt ?? ''
+        if (width) img.setAttribute('width', width)
+        dom.replaceChildren(img)
+        if (title) {
+          const caption = document.createElement('figcaption')
+          caption.textContent = title
+          dom.append(caption)
+        }
+      }
+      show()
+      dom.addEventListener('dblclick', () => {
+        if (form || !editor.isEditable) return
+        const edit = document.createElement('form')
+        const field = (name: string) => {
+          const label = document.createElement('label')
+          const input = document.createElement('input')
+          input.value = current.attrs[name] ?? ''
+          label.append(name, ' ', input)
+          edit.append(label)
+          return input
+        }
+        const alt = field('alt')
+        const width = field('width')
+        // Closing the form removes the focused field, which fires "focusout" again.
+        const close = (save: boolean) => {
+          if (form !== edit) return
+          form = null
+          const pos = typeof getPos === 'function' ? getPos() : undefined
+          const attrs = { ...current.attrs, alt: alt.value, width: width.value.trim() || null }
+          if (save && pos != null && (attrs.alt !== (current.attrs.alt ?? '') || attrs.width !== (current.attrs.width || null))) {
+            editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, attrs))
+          } else show()
+        }
+        edit.addEventListener('submit', (e) => {
+          e.preventDefault()
+          close(true)
+        })
+        edit.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') close(false)
+          // A form with two fields and no button is not submitted by Enter.
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            close(true)
+          }
+        })
+        edit.addEventListener('focusout', (e) => {
+          if (!edit.contains(e.relatedTarget as HTMLElement | null)) close(true)
+        })
+        form = edit
+        dom.append(edit)
+        alt.focus()
+      })
+      return {
+        dom,
+        update (updated) {
+          if (updated.type.name !== 'asciidocImage') return false
+          current = updated
+          // A change elsewhere must not close the form while the author types in it.
+          if (!form) show()
+          return true
+        },
+        stopEvent: (e) => !!form && form.contains(e.target as HTMLElement),
+        ignoreMutation: () => true,
+      }
+    }
+  },
+})
+
+/** A page break (`<<<`). */
+export const AsciidocPageBreak = Node.create({
+  name: 'asciidocPageBreak',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  parseHTML: () => [{ tag: 'div[data-asciidoc-page-break]' }],
+  renderHTML: () => ['div', { class: 'asciidoc-page-break', 'data-asciidoc-page-break': '' }],
 })
 
 /** All extensions needed besides a Tiptap starter kit (paragraph, heading, lists, bold, italic, code, link). */
 export const AsciidocExtensions = [
   AsciidocSource,
   AsciidocRaw,
+  AsciidocInline,
   AsciidocXref,
   AsciidocAdmonition,
   AsciidocDescriptionList,
@@ -205,4 +439,6 @@ export const AsciidocExtensions = [
   AsciidocDescriptionTerm,
   AsciidocDescriptionDetails,
   AsciidocBlock,
+  AsciidocImage,
+  AsciidocPageBreak,
 ]
