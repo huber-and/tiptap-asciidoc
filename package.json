@@ -24,7 +24,7 @@
     "@tiptap/extension-table": "3.35.2",
     "@tiptap/pm": "3.35.2",
     "@tiptap/starter-kit": "3.35.2",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2"
