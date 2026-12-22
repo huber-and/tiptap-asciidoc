@@ -1,3 +1,12 @@
+/*
+ * Copyright (c) 2026 Andreas Huber
+ *
+ * Licensed under the MIT License. See the LICENSE file in the project root.
+ * SPDX-License-Identifier: MIT
+ *
+ * @author Andreas Huber
+ */
+
 // Simple AsciiDoc tables (`|===`, cells separated by `|`, inline content only) with cell-level
 // source fidelity: every cell remembers where its text sits in the source. Changing a cell
 // replaces exactly that text; the table's layout, padding and line breaks stay as written.

@@ -1,3 +1,12 @@
+/*
+ * Copyright (c) 2026 Andreas Huber
+ *
+ * Licensed under the MIT License. See the LICENSE file in the project root.
+ * SPDX-License-Identifier: MIT
+ *
+ * @author Andreas Huber
+ */
+
 // Tiptap integration: carries the source-preserving attributes through the editor and shows
 // everything outside the supported subset as an AsciiDoc "island".
 import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core'

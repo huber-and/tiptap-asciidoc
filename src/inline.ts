@@ -1,3 +1,12 @@
+/*
+ * Copyright (c) 2026 Andreas Huber
+ *
+ * Licensed under the MIT License. See the LICENSE file in the project root.
+ * SPDX-License-Identifier: MIT
+ *
+ * @author Andreas Huber
+ */
+
 // Inline AsciiDoc <-> ProseMirror text with marks, for the supported subset: strong, emphasis,
 // monospace, links. Parsing goes through Asciidoctor's own inline conversion (so the reading is
 // Asciidoctor's), then a tiny HTML reader that accepts only the tags this subset produces.

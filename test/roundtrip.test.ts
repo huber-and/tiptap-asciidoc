@@ -1,3 +1,12 @@
+/*
+ * Copyright (c) 2026 Andreas Huber
+ *
+ * Licensed under the MIT License. See the LICENSE file in the project root.
+ * SPDX-License-Identifier: MIT
+ *
+ * @author Andreas Huber
+ */
+
 // The core promise: an unchanged document serialises to exactly its source, and an edit changes
 // only the edited block. Checked against real arc42 documentation (read only).
 import { describe, expect, it } from 'vitest'

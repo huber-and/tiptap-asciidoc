@@ -1,3 +1,12 @@
+/*
+ * Copyright (c) 2026 Andreas Huber
+ *
+ * Licensed under the MIT License. See the LICENSE file in the project root.
+ * SPDX-License-Identifier: MIT
+ *
+ * @author Andreas Huber
+ */
+
 // Source-preserving AsciiDoc <-> ProseMirror JSON.
 //
 // The source is cut into segments along Asciidoctor's block structure (sourcemap line numbers).

@@ -1,3 +1,12 @@
+/*
+ * Copyright (c) 2026 Andreas Huber
+ *
+ * Licensed under the MIT License. See the LICENSE file in the project root.
+ * SPDX-License-Identifier: MIT
+ *
+ * @author Andreas Huber
+ */
+
 // Admonition paragraphs and description lists: editable, and edits stay inside the block.
 import { describe, expect, it } from 'vitest'
 import Asciidoctor from '@asciidoctor/core'

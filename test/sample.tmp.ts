@@ -1,3 +1,12 @@
+/*
+ * Copyright (c) 2026 Andreas Huber
+ *
+ * Licensed under the MIT License. See the LICENSE file in the project root.
+ * SPDX-License-Identifier: MIT
+ *
+ * @author Andreas Huber
+ */
+
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import Asciidoctor from '@asciidoctor/core'
