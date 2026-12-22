@@ -13,9 +13,11 @@ updates:
     schedule:
       interval: "weekly"
     groups:
-      tiptap:
-        patterns:
-          - "@tiptap/*"
+      # One pull request for all small updates: single ones conflict in package-lock.json.
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
       # The peer dependency is >=2.2 <3, the line Antora uses.
       - dependency-name: "@asciidoctor/core"
