@@ -256,7 +256,7 @@ export function listText (w: ListWriter, list: PMNode, place: Place = { depth: 0
     if (text !== null) out.push({ text, gap: src?.gap || (loose || endsIndented(text) ? '\n' : '') })
   })
   // After the last item only comments stay; the lines after it belong to whatever holds the list.
-  return out.map((o, i) => o.text + (i < out.length - 1 ? o.gap : o.gap.replace(/(\n[ \t]*\+?[ \t]*)+$/, ''))).join('\n')
+  return out.map((o, i) => o.text + (i < out.length - 1 ? o.gap : o.gap.replace(/(\n[ \t]*(\+[ \t]*)?)+$/, ''))).join('\n')
 }
 
 /** Does the text end in an indented (literal) paragraph? Only a blank line ends that. */

@@ -226,4 +226,14 @@ describe('description list entries', () => {
     })
     expect(serialize({ type: 'doc', content: [{ type: 'descriptionList', content: [item('One', 'a'), item('Two', 'b')] }] })).toBe('One:: a\nTwo:: b\n')
   })
+
+  it('many indented blank lines after a list do not slow writing down', () => {
+    const doc = load('* one\n* two\n')
+    const items = doc.content[0].content
+    items[1].attrs.src.gap = '\n          '.repeat(200) + '\n// note'
+    items[0].content[0].content[0].text = 'uno'
+    const start = performance.now()
+    expect(serialize(doc)).toContain('// note')
+    expect(performance.now() - start).toBeLessThan(500)
+  })
 })
