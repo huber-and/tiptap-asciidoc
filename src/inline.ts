@@ -117,11 +117,11 @@ export function inlineToAsciiDoc (nodes: TextNode[]): string {
       const angle = xref.attrs.form.startsWith('angle')
       out += angle
         ? auto ? `<<${xref.attrs.target}>>` : `<<${xref.attrs.target},${inner}>>`
-        : auto ? `xref:${xref.attrs.target}[]` : `xref:${xref.attrs.target}[${inner.replace(/]/g, '\\]')}]`
+        : auto ? `xref:${xref.attrs.target}[]` : `xref:${xref.attrs.target}[${macroText(inner)}]`
     } else if (link) {
       const text = run.map((n) => n.text).join('')
       const inner = formatted(run.map((n) => ({ ...n, marks: n.marks?.filter((x) => x.type !== 'link') })), '')
-      out += text === link.attrs.href && !run.some((n) => n.marks?.some((x) => x.type !== 'link')) ? link.attrs.href : `${link.attrs.href}[${inner.replace(/]/g, '\\]')}]`
+      out += text === link.attrs.href && !run.some((n) => n.marks?.some((x) => x.type !== 'link')) ? link.attrs.href : `${link.attrs.href}[${macroText(inner)}]`
     } else {
       out += formatted(run, out, after)
     }
@@ -171,6 +171,16 @@ export function matchForms (nodes: TextNode[], source: string): boolean {
     }
   }
   return best === Infinity
+}
+
+/**
+ * Text between the brackets of a macro. A closing bracket is escaped. A backslash at the end would
+ * escape the macro's own bracket and pull the text after it into the link, and AsciiDoc has no
+ * escape for it, so it is written as a character reference. All
+ * backslashes at the end are: one left before the reference would escape that.
+ */
+function macroText (s: string): string {
+  return s.replace(/]/g, '\\]').replace(/\\+$/, (b) => '&#92;'.repeat(b.length))
 }
 
 /** Characters that would start markup in plain text are not escaped in the subset; see `canRoundTrip`. */
