@@ -10,7 +10,7 @@
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { TableKit } from '@tiptap/extension-table'
-import { parse, serialize, AsciidocExtensions, AsciidocRaw, AsciidocInline } from '../src/index.ts'
+import { parse, serialize, AsciidocExtensions, AsciidocRaw, AsciidocInline, AsciidocDiagram } from '../src/index.ts'
 import sample from './sample.adoc?raw'
 
 const asciidoctor = (window as any).Asciidoctor()
@@ -26,6 +26,22 @@ const renderInline = (source: string) => {
   const html = asciidoctor.convert(source, { safe: 'secure', doctype: 'inline', attributes: { 'attribute-missing': 'skip' } }) as string
   // Anchors and index terms render to nothing: the node then shows its source.
   return /<img/.test(html) || html.replace(/<[^>]+>/g, '').trim() ? html : ''
+}
+
+/** Stands in for a diagram service such as Kroki: draws `A -> B` lines, so the page needs no server. */
+const renderDiagram = (source: string) => {
+  const arrows = [...source.matchAll(/^(\w+) -> (\w+)$/gm)]
+  if (!arrows.length) throw new Error('nothing to draw')
+  const names = [...new Set(arrows.flatMap(([, from, to]) => [from, to]))]
+  const x = (name: string) => names.indexOf(name) * 130 + 60
+  const height = arrows.length * 26 + 50
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${names.length * 130}" height="${height}" font-size="13" text-anchor="middle" stroke="currentColor" fill="none">` +
+    names.map((n) => `<rect x="${x(n) - 45}" y="4" width="90" height="24" rx="4"/><text x="${x(n)}" y="21" stroke="none" fill="currentColor">${n}</text><path d="M${x(n)} 28V${height}" stroke-dasharray="4"/>`).join('') +
+    arrows.map(([, from, to], i) => {
+      const y = i * 26 + 52
+      const back = x(to) < x(from) ? 7 : -7
+      return `<path d="M${x(from)} ${y}H${x(to)}m${back} -5L${x(to)} ${y}l${back} 5"/>`
+    }).join('') + '</svg>'
 }
 
 const doc = parse(asciidoctor, sample)
@@ -73,9 +89,10 @@ const editor = new Editor({
   extensions: [
     StarterKit.configure({ link: { openOnClick: false } }),
     TableKit,
-    ...AsciidocExtensions.filter((e) => e !== AsciidocRaw && e !== AsciidocInline),
+    ...AsciidocExtensions.filter((e) => e !== AsciidocRaw && e !== AsciidocInline && e !== AsciidocDiagram),
     AsciidocRaw.configure({ render }),
     AsciidocInline.configure({ render: renderInline }),
+    AsciidocDiagram.configure({ render: renderDiagram }),
   ],
   content: doc,
   onUpdate: ({ editor }) => show(serialize(editor.getJSON() as any)),

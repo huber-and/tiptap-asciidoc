@@ -19,20 +19,25 @@ first intended user.
    blank lines, comments, attribute entries and preprocessor directives.
 2. Segments in the supported subset become editable ProseMirror nodes: section titles, paragraphs,
    lists (nested, numbered, wrapped items, attached blocks after `+`), admonition paragraphs
-   (`NOTE:` …), description lists (also nested, with attached blocks), tables and compound blocks (example `====`, sidebar `****`, quote `____`,
-   open `--`, `[NOTE]` with `====`), whose content is cut into segments the same way, with bold, italic, monospace, URL links and cross-references
-   (`xref:`, `<<…>>`, with or without text) inline. The written form of each mark (`*x*` or
-   `**x**`) is kept. A changed table cell is replaced in place; layout, cell
-   specifiers (`2+`, `^`, `a`) and other cells stay. A cell with block content is an island in its cell. A block only becomes
+   (`NOTE:` …), description lists (also nested, with attached blocks), tables and compound blocks
+   (example `====`, sidebar `****`, quote `____`, open `--`, `[NOTE]` with `====`), whose content is
+   cut into segments the same way, with bold, italic, monospace, URL links and cross-references
+   (`xref:`, `<<…>>`, with or without text) inline. The written form of each mark (`*x*` or `**x**`)
+   is kept. A changed table cell is replaced in place; layout, cell specifiers (`2+`, `^`, `a`) and
+   other cells stay. A cell with block content is an island in its cell. A block only becomes
    editable if regenerating it gives back its exact source, so an edit never rewrites markup
    elsewhere in the block.
    Delimited code blocks (Tiptap's `codeBlock`), block images (`asciidocImage`), thematic breaks
    and page breaks are editable too: their metadata lines and all untouched attributes stay.
+   The document title is edited like a heading (`asciidocHeader`), the attribute entries and
+   conditions around it as source. An include (`asciidocInclude`) has fields for its target and
+   options. A diagram (`[plantuml]`, `[mermaid]` …, `asciidocDiagram`) is edited as text, with a
+   preview above it.
 3. Everything else is an **island** (`asciidocRaw`): kept verbatim, shown rendered, editable as
    source on double click. Other markup inside a text (images, footnotes, anchors, passthroughs,
    roles) becomes an inline atom (`asciidocInline`) in the same way, and the text around it stays
-   editable. Islands cover the document header, includes, diagrams (`[plantuml]`, `[mermaid]` …)
-   and conditional blocks.
+   editable. Islands cover conditional blocks with content, passthroughs, callout lists and markup
+   that Asciidoctor reads in another way than it is written.
 4. On save, an unchanged node emits its original source. A changed node regenerates only its
    body and keeps its metadata and gap. An edited paragraph keeps its line breaks: only the lines
    with changed words change, and only a line that grows past the block's width is wrapped again.
@@ -57,7 +62,9 @@ const out = serialize(editor.getJSON())          // === source until the author 
 Image targets are paths of the AsciiDoc project. Map them to URLs the page can load with
 `AsciidocImage.configure({ resolveSrc: (target) => … })` in place of the default `AsciidocImage`.
 `AsciidocRaw` and `AsciidocInline` take `render: (source) => html` to show islands and atoms rendered;
-without it they show their source. See [demo/main.ts](demo/main.ts).
+without it they show their source. `AsciidocInclude` takes the same option to show the included text,
+and `AsciidocDiagram` takes `render: (source) => html | Promise<html>` for the preview, for example
+from a [Kroki](https://kroki.io) server. A result that throws keeps the last preview. See [demo/main.ts](demo/main.ts).
 
 ## Results
 
@@ -65,7 +72,7 @@ without it they show their source. See [demo/main.ts](demo/main.ts).
 |---|---|
 | Round trip without edits, 2 186 real `.adoc` files (arc42 chapters, manuals) | **byte-identical, all files** |
 | Same files through Tiptap's real schema (StarterKit, TableKit + these extensions) | **byte-identical, all files** |
-| Editable blocks in those files | 35 487 of 38 186 (**93 %**), the rest are islands |
+| Editable blocks in those files | 37 913 of 38 196 (**99 %**), the rest are islands |
 | About 19 000 random single edits in those files | only the edited text changes, everything else stays |
 | Change one table cell | only that cell's text changes, in its original line |
 | Bold on two words in a paragraph (demo, real page) | only the lines with those words change |
@@ -75,8 +82,9 @@ Coverage grew from 48 % (first spike) to 60 % (inline subs without typographic r
 (nested and numbered lists), 67 % (cross-references), 81 % (keeping `**x**` where `*x*` would
 also be valid), 82 % (admonition paragraphs, description lists) and 89 % (simple tables), measured on 259 arc42
 files. On the larger set above, version 0.2 reached 82 %; inline atoms, code blocks, images, table
-cell specifiers and attached blocks in lists brought it to 93 %. The largest remaining islands are
-conditional blocks (`ifdef`), document headers, includes and diagrams.
+cell specifiers and attached blocks in lists brought it to 93 %, document headers, includes and
+diagrams to 99 %. The rest are many small cases; 100 % is not the goal, because a condition can
+start and end in the middle of a paragraph or table.
 
 ## Findings
 

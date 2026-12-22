@@ -24,7 +24,7 @@ const PAGE_BREAK = /^<{3,}[ \t]*$/
 const IMAGE = /^image::(\S|\S.*?\S)\[(.*)\]([ \t]*)$/
 const TITLE = /^\.[^.\s].*$/
 
-/** Any other style (`[plantuml]`, `[mermaid]`, `[stem]`, ...) is shown rendered: an island. */
+/** Any other style (`[plantuml]`, `[mermaid]`, ...) is shown rendered: a diagram. */
 const CODE_STYLES = ['source', 'listing', 'literal']
 
 /** One of this file's blocks starting at `rest[0]`, or null if it has to stay an island. */
@@ -47,6 +47,8 @@ function readBlock (block: any, prefix: string, rest: string[]): ParsedBlock | n
       return THEMATIC_BREAK.test(rest[0]) ? { node: { type: 'horizontalRule' }, length: 1 } : null
     case 'page_break':
       return PAGE_BREAK.test(rest[0]) ? { node: { type: 'asciidocPageBreak' }, length: 1 } : null
+    case 'paragraph':
+      return readInclude(block, rest)
     default:
       return null
   }
@@ -58,6 +60,10 @@ export function blockFingerprint (node: PMNode): string | null {
   switch (node.type) {
     case 'codeBlock':
       return JSON.stringify(['c', a.language || null, codeText(node)])
+    case 'asciidocDiagram':
+      return JSON.stringify(['d', null, codeText(node)])
+    case 'asciidocInclude':
+      return JSON.stringify(['inc', a.target ?? '', a.options ?? ''])
     case 'asciidocImage':
       return JSON.stringify(['i', a.target ?? '', a.alt || '', a.width || null, a.title || null])
     case 'horizontalRule':
@@ -76,7 +82,10 @@ export function blockFingerprint (node: PMNode): string | null {
 export function writeBlock (node: PMNode, src?: Written): string | null {
   switch (node.type) {
     case 'codeBlock':
+    case 'asciidocDiagram':
       return writeCode(node, src)
+    case 'asciidocInclude':
+      return writeInclude(node, src)
     case 'asciidocImage':
       return writeImage(node, src)
     case 'horizontalRule':
@@ -90,11 +99,11 @@ export function writeBlock (node: PMNode, src?: Written): string | null {
 
 /**
  * The prefix for a node of another type. Tiptap keeps the attributes when the author turns a code
- * block into a paragraph; its `[source,java]` would make the paragraph code again.
+ * block into a paragraph; its `[source,java]` or `[plantuml]` would make the paragraph code again.
  */
 export function textPrefix (src: SourceAttrs): string {
   if (!isCode(src.body)) return src.prefix
-  return src.prefix.split('\n').filter((l) => !/^\[(source|listing|literal|,)/.test(l)).join('\n')
+  return src.prefix.split('\n').filter((l) => !/^\[(?:,|[\w-]+[,%#.\]])/.test(l)).join('\n')
 }
 
 /** The delimiter, made longer until no line of the content closes the block too early. */
@@ -108,7 +117,8 @@ export function growDelimiter (delimiter: string, content: string[]): string {
 function readCode (block: any, prefix: string, rest: string[]): ParsedBlock | null {
   const style = block.getStyle()
   const m = rest[0].match(CODE_OPEN)
-  if (!m || (style && !CODE_STYLES.includes(style))) return null
+  if (!m) return null
+  const diagram = style && !CODE_STYLES.includes(style)
   const close = rest.findIndex((l, i) => i > 0 && l.trimEnd() === (m[1] ?? m[2]))
   if (close < 0) return null
   const body = rest.slice(1, close)
@@ -124,7 +134,7 @@ function readCode (block: any, prefix: string, rest: string[]): ParsedBlock | nu
     if (opened !== directives.filter((l) => l.startsWith('endif::')).length) return null
   } else if (block.lines.length !== body.length) return null
   const text = body.join('\n')
-  return { node: { type: 'codeBlock', attrs: { language }, ...(text ? { content: [{ type: 'text', text }] } : {}) }, length: close + 1 }
+  return { node: { ...(diagram ? { type: 'asciidocDiagram', attrs: { kind: style } } : { type: 'codeBlock', attrs: { language } }), ...(text ? { content: [{ type: 'text', text }] } : {}) }, length: close + 1 }
 }
 
 function codeText (node: PMNode): string {
@@ -140,13 +150,15 @@ function isCode (body: string): boolean {
 
 function writeCode (node: PMNode, src?: Written): string {
   const text = codeText(node)
-  const wanted = String(node.attrs?.language ?? '')
+  const diagram = node.type === 'asciidocDiagram'
+  const wanted = String((!diagram && node.attrs?.language) || '')
   // A language that would break the attribute list is not written.
   const language = /^[^\s,"'=[\]`]+$/.test(wanted) ? wanted : ''
   const content = text ? text.split('\n') : []
   if (!src || !isCode(src.body)) {
     const delimiter = growDelimiter('----', content)
-    return [...(language ? [`${src?.prefix ?? ''}[source,${language}]`, delimiter] : [(src?.prefix ?? '') + delimiter]), ...content, delimiter].join('\n')
+    const style = diagram ? node.attrs?.kind ?? 'plantuml' : language && `source,${language}`
+    return [...(style ? [`${src?.prefix ?? ''}[${style}]`, delimiter] : [(src?.prefix ?? '') + delimiter]), ...content, delimiter].join('\n')
   }
   const lines = src.body.split('\n')
   const languageBefore: string | null = JSON.parse(src.fingerprint)[1]
@@ -194,6 +206,67 @@ function writeLanguage (prefix: string, language: string): string {
     else lines[at[0]] = (token[1].replace(/,\s*$/, '').replace(/^\[$/, '[source')) + (/^\s*,/.test(token[3]) ? ',' : '') + token[3].trimStart()
   } else if (none && language) lines[at[0]] = `${none[1]},${language}${none[2]}`
   return lines.join('\n')
+}
+
+// --- Includes ------------------------------------------------------------------------------------
+
+const INCLUDE = /^include::(\S|\S.*?\S)\[(.*)\]([ \t]*)$/
+
+/** An include on its own. Without file access Asciidoctor reads it as a paragraph with a link. */
+function readInclude (block: any, rest: string[]): ParsedBlock | null {
+  const m = rest[0].match(INCLUDE)
+  if (!m || rest[1]?.trim() || block.lines?.length !== 1 || !/^link:/.test(block.lines[0])) return null
+  return { node: { type: 'asciidocInclude', attrs: { target: m[1], options: m[2] } }, length: 1 }
+}
+
+function writeInclude (node: PMNode, src?: Written): string {
+  const oneLine = (v: unknown) => String(v ?? '').split('\n').map((l) => l.trim()).filter(Boolean).join(' ')
+  const target = oneLine(node.attrs?.target).replaceAll('[', '%5B')
+  if (!target) return ''
+  const old = src?.body.match(INCLUDE)
+  const options = old && old[2] === node.attrs?.options ? old[2] : oneLine(node.attrs?.options)
+  return `${src?.prefix ?? ''}include::${target}[${options}]${old?.[3] ?? ''}`
+}
+
+// --- Document header -----------------------------------------------------------------------------
+
+const DOCUMENT_TITLE = /^= +(\S.*?)[ \t]*$/
+
+/**
+ * Splits the source before the first block around the document title, or null if there is no
+ * title line or it depends on a condition. `title` is what Asciidoctor read as the title.
+ */
+export function splitHeader (source: string, title: unknown): { before: string[]; line: string; title: string; after: string[] } | null {
+  const lines = source.split('\n')
+  const at = lines.findIndex((l) => DOCUMENT_TITLE.test(l))
+  if (at < 0) return null
+  const text = lines[at].match(DOCUMENT_TITLE)![1]
+  let depth = 0
+  for (const l of lines.slice(0, at)) {
+    if (/^(ifdef|ifndef)::.*\[\s*\]\s*$|^ifeval::/.test(l)) depth++
+    else if (l.startsWith('endif::')) depth--
+  }
+  return depth === 0 && text === title ? { before: lines.slice(0, at), line: lines[at], title: text, after: lines.slice(at + 1) } : null
+}
+
+type HeaderPart = 'before' | 'after'
+
+/** The lines before and after the document title, for editing; `write` gives the changed `src`. */
+export function headerSource (src: SourceAttrs | null | undefined): Record<HeaderPart, string> & { write (part: HeaderPart, text: string): SourceAttrs } {
+  const prefix = src?.prefix ?? ''
+  const gap = src?.gap ?? ''
+  // The blank lines at the end separate the header from the text: they are not up for editing.
+  const end = gap.match(/\s*$/)![0]
+  return {
+    before: prefix.trimEnd(),
+    after: gap.trim(),
+    write (part, text) {
+      const base = src ?? { prefix, gap, body: '', fingerprint: '', width: 0 }
+      const own = text.trim()
+      if (part === 'before') return { ...base, prefix: own ? own + (prefix.match(/\s*$/)![0] || '\n') : '' }
+      return { ...base, gap: own ? `\n${own}${end || '\n'}` : end || '\n' }
+    },
+  }
 }
 
 // --- Block images --------------------------------------------------------------------------------

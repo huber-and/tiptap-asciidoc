@@ -142,10 +142,8 @@ describe('code blocks', () => {
     expect(serialize(through(toText))).toBe('[[x]]\na b\n\nEnd.\n')
   })
 
-  it('stay islands when they are diagrams, not delimited or not clear', () => {
+  it('stay islands when they are not delimited or not clear', () => {
     for (const s of [
-      '[plantuml,name,svg]\n----\na -> b\n----\n',
-      '[mermaid]\n....\ngraph\n....\n',
       '[source]\nno delimiters\n',
       ' indented\n',
       '----\r\na\r\n----\r\n',

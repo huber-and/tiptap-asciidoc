@@ -10,6 +10,7 @@
 // Tiptap integration: carries the source-preserving attributes through the editor and shows
 // everything outside the supported subset as an AsciiDoc "island".
 import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core'
+import { AsciidocDiagram, AsciidocHeader, AsciidocInclude, openForm } from './nodes.ts'
 
 /** Keeps `src` (original source of the block) and `marker` (list marker) on the editable nodes. */
 export const AsciidocSource = Extension.create({
@@ -17,7 +18,7 @@ export const AsciidocSource = Extension.create({
   addGlobalAttributes () {
     return [
       {
-        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList', 'table', 'asciidocBlock', 'codeBlock', 'horizontalRule', 'asciidocImage', 'asciidocPageBreak'],
+        types: ['heading', 'paragraph', 'bulletList', 'orderedList', 'admonition', 'descriptionList', 'table', 'asciidocBlock', 'codeBlock', 'horizontalRule', 'asciidocImage', 'asciidocPageBreak', 'asciidocHeader', 'asciidocInclude', 'asciidocDiagram'],
         attributes: {
           src: { default: null, rendered: false, keepOnSplit: false },
           marker: { default: null, rendered: false, keepOnSplit: false },
@@ -361,45 +362,14 @@ export const AsciidocImage = Node.create<{ resolveSrc: (target: string) => strin
       show()
       dom.addEventListener('dblclick', () => {
         if (form || !editor.isEditable) return
-        const edit = document.createElement('form')
-        const field = (name: string) => {
-          const label = document.createElement('label')
-          const input = document.createElement('input')
-          input.value = current.attrs[name] ?? ''
-          label.append(name, ' ', input)
-          edit.append(label)
-          return input
-        }
-        const alt = field('alt')
-        const width = field('width')
-        // Closing the form removes the focused field, which fires "focusout" again.
-        const close = (save: boolean) => {
-          if (form !== edit) return
-          form = null
+        const { alt, width } = current.attrs
+        form = openForm(dom, { alt: alt ?? '', width: width ?? '' }, (values) => {
           const pos = typeof getPos === 'function' ? getPos() : undefined
-          const attrs = { ...current.attrs, alt: alt.value, width: width.value.trim() || null }
-          if (save && pos != null && (attrs.alt !== (current.attrs.alt ?? '') || attrs.width !== (current.attrs.width || null))) {
-            editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, attrs))
-          } else show()
-        }
-        edit.addEventListener('submit', (e) => {
-          e.preventDefault()
-          close(true)
+          const next = values && { ...current.attrs, alt: values.alt, width: values.width.trim() || null }
+          if (!next || pos == null || (next.alt === (alt ?? '') && next.width === (width || null))) return show()
+          form = null
+          editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, next))
         })
-        edit.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') close(false)
-          // A form with two fields and no button is not submitted by Enter.
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            close(true)
-          }
-        })
-        edit.addEventListener('focusout', (e) => {
-          if (!edit.contains(e.relatedTarget as HTMLElement | null)) close(true)
-        })
-        form = edit
-        dom.append(edit)
-        alt.focus()
       })
       return {
         dom,
@@ -441,4 +411,7 @@ export const AsciidocExtensions = [
   AsciidocBlock,
   AsciidocImage,
   AsciidocPageBreak,
+  AsciidocHeader,
+  AsciidocInclude,
+  AsciidocDiagram,
 ]

@@ -18,7 +18,7 @@
 // Unchanged documents therefore round-trip exactly, and edits stay local in the diff.
 
 import { parseInline, wrap, words, inlineToAsciiDoc, type InlineNode } from './inline.ts'
-import { blockFingerprint, growDelimiter, parseBlock, textPrefix, writeBlock } from './blocks.ts'
+import { blockFingerprint, growDelimiter, parseBlock, splitHeader, textPrefix, writeBlock } from './blocks.ts'
 import { escapeCell, escapeSource, parseTable, tableCells, tableFingerprint, writeTable, TABLE_DELIMITER, type TableSource } from './table.ts'
 import { detached, leadOf, listText, markItems, readList, type ListWriter } from './lists.ts'
 
@@ -67,7 +67,17 @@ export function parse (asciidoctor: Asciidoctor, source: string): PMNode {
   starts.sort((a, b) => a.line - b.line)
 
   // 2. Cut the source. Everything before the first segment (document header) is one raw island.
-  return { type: 'doc', content: cut(asciidoctor, lines, 0, lines.length, starts) }
+  const content = cut(asciidoctor, lines, 0, lines.length, starts)
+  if (doc.hasHeader() && content[0]?.type === 'asciidocRaw') content[0] = header(asciidoctor, content[0], doc.header.title)
+  return { type: 'doc', content }
+}
+
+/** The document header with its title editable; the raw node itself if that is not possible. */
+function header (asciidoctor: Asciidoctor, node: PMNode, title: unknown): PMNode {
+  const parts = splitHeader(node.attrs!.source + node.attrs!.gap, title)
+  const inline = parts && inlineOf(asciidoctor, parts.title)
+  if (!inline) return node
+  return withSource({ type: 'asciidocHeader', content: inline }, parts.before.map((l) => l + '\n').join(''), [parts.line], parts.after)
 }
 
 type Start = { line: number; block: any; kind: 'heading' | 'block' }
@@ -112,6 +122,8 @@ const COMPOUND: Record<string, RegExp> = {
 function compound (asciidoctor: Asciidoctor, block: any, prefix: string, rest: string[], lines: string[], at: number): PMNode | null {
   const ctx = block.getContext()
   const delimiter = COMPOUND[ctx]
+  // `[plantuml]` and the like with `--`: the lines inside are no text.
+  if (ctx === 'open' && ![undefined, 'open', 'abstract', 'partintro'].includes(block.getStyle())) return null
   if (!delimiter || block.content_model !== 'compound' || !delimiter.test(rest[0] ?? '')) return null
   const close = rest.indexOf(rest[0], 1)
   if (close < 0) return null
@@ -253,6 +265,8 @@ export function fingerprint (node: PMNode): string {
   switch (node.type) {
     case 'heading':
       return JSON.stringify(['h', node.attrs?.level, inline(node)])
+    case 'asciidocHeader':
+      return JSON.stringify(['t', inline(node)])
     case 'paragraph':
       return JSON.stringify(['p', inline(node)])
     case 'bulletList':
@@ -302,8 +316,13 @@ function normaliseText (t: any): InlineNode {
 
 /** ProseMirror JSON -> AsciiDoc. Unchanged segments are emitted verbatim. */
 export function serialize (doc: PMNode): string {
-  return serializeNodes(doc.content ?? [])
+  // The document header is only one at the top: blocks put before it go below it.
+  const nodes = doc.content ?? []
+  const top = nodes.findIndex(isHeader)
+  return serializeNodes(top > 0 ? [nodes[top], ...nodes.slice(0, top), ...nodes.slice(top + 1)] : nodes)
 }
+
+const isHeader = (node: PMNode) => node.type === 'asciidocHeader' && !!node.attrs?.src
 
 const OPEN: Record<string, string> = { example: '====', sidebar: '****', quote: '____', open: '--' }
 
@@ -313,7 +332,18 @@ function serializeNodes (nodes: PMNode[], inner = false): string {
   // it is the last block inside a compound block, right before the closing delimiter).
   const lead = () => (parts.length && !/(^|\n)$/.test(parts[parts.length - 1]) ? '\n' : '')
   const trail = (i: number) => (inner && i === nodes.length - 1 ? '' : '\n')
-  for (const [i, node] of nodes.entries()) {
+  for (const [i, given] of nodes.entries()) {
+    let node = given
+    if (node.type === 'asciidocHeader' && (inner || i > 0)) {
+      // A copy of the title further down is a section title.
+      node = { type: 'heading', attrs: { level: 1 }, content: node.content }
+    } else if (node.type !== 'asciidocHeader' && /^= /.test(node.attrs?.src?.body ?? '') && node.attrs!.src.fingerprint.startsWith('["t"')) {
+      // The title was turned into another block: the lines around it stay the header.
+      const { prefix, gap } = node.attrs!.src as SourceAttrs
+      const rest = (prefix + gap.replace(/^\n/, '')).trim()
+      if (rest) parts.push(rest + '\n')
+      node = { ...node, attrs: { ...node.attrs, src: null } }
+    }
     if (leadOf(node) !== null) {
       // Moved out of a list item: its source has no blank lines around it.
       const text = serializeNodes([detached(node)], true)
@@ -377,6 +407,10 @@ function regenerate (node: PMNode, src?: SourceAttrs): string {
     case 'heading':
       // A title is one line: it has no hard breaks.
       return `${'='.repeat((node.attrs?.level ?? 1) + 1)} ${inline(node).replace(/ \+\n/g, ' ')}`
+    case 'asciidocHeader': {
+      const title = inline(node).replace(/ \+\n/g, ' ')
+      return title.trim() && `= ${title}`
+    }
     case 'paragraph':
       return src ? rewrap(src.body, inline(node), width).join('\n') : wrap(inline(node), width).join('\n')
     case 'bulletList':

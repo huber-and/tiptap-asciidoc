@@ -167,6 +167,19 @@ The same inside a line of text.
 * in one cell
 |===
 
+A diagram is edited as text, with its preview above:
+
+[plantuml,round-trip]
+----
+Author -> Editor
+Editor -> File
+File -> Editor
+----
+
+An include shows where the text comes from:
+
+include::partial$glossary.adoc[tag=terms]
+
 '''
 
 ifdef::backend-html5[]

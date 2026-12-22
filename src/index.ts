@@ -24,3 +24,4 @@ export {
   AsciidocExtensions,
   type RawRenderer,
 } from './extension.ts'
+export { AsciidocHeader, AsciidocInclude, AsciidocDiagram, type Renderer } from './nodes.ts'
