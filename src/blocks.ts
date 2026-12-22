@@ -210,7 +210,7 @@ function writeLanguage (prefix: string, language: string): string {
 
 // --- Includes ------------------------------------------------------------------------------------
 
-const INCLUDE = /^include::(\S|\S.*?\S)\[(.*)\]([ \t]*)$/
+const INCLUDE = /^include::([^\s[](?:[^[]*[^\s[])?)\[(.*)\]([ \t]*)$/
 
 /** An include on its own. Without file access Asciidoctor reads it as a paragraph with a link. */
 function readInclude (block: any, rest: string[]): ParsedBlock | null {
@@ -230,7 +230,7 @@ function writeInclude (node: PMNode, src?: Written): string {
 
 // --- Document header -----------------------------------------------------------------------------
 
-const DOCUMENT_TITLE = /^= +(\S.*?)[ \t]*$/
+const DOCUMENT_TITLE = /^= +(\S.*)$/
 
 /**
  * Splits the source before the first block around the document title, or null if there is no
@@ -240,7 +240,7 @@ export function splitHeader (source: string, title: unknown): { before: string[]
   const lines = source.split('\n')
   const at = lines.findIndex((l) => DOCUMENT_TITLE.test(l))
   if (at < 0) return null
-  const text = lines[at].match(DOCUMENT_TITLE)![1]
+  const text = lines[at].match(DOCUMENT_TITLE)![1].trimEnd()
   let depth = 0
   for (const l of lines.slice(0, at)) {
     if (/^(ifdef|ifndef)::.*\[\s*\]\s*$|^ifeval::/.test(l)) depth++
